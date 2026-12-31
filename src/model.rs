@@ -68,6 +68,10 @@ pub struct Composition {
     pub background: Background,
     #[serde(default = "crate::layout::default_border_color")]
     pub border_color: [u8; 3],
+    #[serde(default)]
+    pub border_style: crate::border::BorderStyle,
+    #[serde(default = "crate::border::default_width")]
+    pub border_width: u32,
     pub max_mb: f32,
 }
 
@@ -120,6 +124,8 @@ impl Selection {
         &self,
         background: Background,
         border_color: [u8; 3],
+        border_style: crate::border::BorderStyle,
+        border_width: u32,
         max_mb: f32,
     ) -> Option<Composition> {
         Some(Composition {
@@ -130,6 +136,8 @@ impl Selection {
             ],
             background,
             border_color,
+            border_style,
+            border_width,
             max_mb,
         })
     }

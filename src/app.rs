@@ -1,7 +1,8 @@
 use crate::{
+    border::BorderStyle,
     catalog::{FileStamp, PhotoSort},
     history::History,
-    layout::{BORDER, Background, FRAMES, HEIGHT, WIDTH},
+    layout::{Background, FRAMES, HEIGHT, WIDTH},
     model::{Crop, MAX_MB, MIN_MB, Selection},
     worker::{Event, ImageJob, PhotoInfo, Workers},
 };
@@ -101,6 +102,8 @@ pub struct Studio {
     max_mb: f32,
     background: Background,
     border_color: [u8; 3],
+    border_style: BorderStyle,
+    border_width: u32,
     sort_order: PhotoSort,
     sort_descending: bool,
     demo_pending: bool,
@@ -136,6 +139,8 @@ impl Studio {
         let max_mb = history.max_mb;
         let background = history.background;
         let border_color = history.border_color;
+        let border_style = history.border_style;
+        let border_width = history.border_width;
         let sort_order = history.sort_order;
         let sort_descending = history.sort_descending;
         let mut app = Self {
@@ -166,6 +171,8 @@ impl Studio {
             max_mb,
             background,
             border_color,
+            border_style,
+            border_width,
             sort_order,
             sort_descending,
             demo_pending: options.demo,
@@ -184,6 +191,8 @@ impl Studio {
         self.history.max_mb = self.max_mb;
         self.history.background = self.background;
         self.history.border_color = self.border_color;
+        self.history.border_style = self.border_style;
+        self.history.border_width = self.border_width;
         self.history.sort_order = self.sort_order;
         self.history.sort_descending = self.sort_descending;
         if let Some(path) = &self.history_path
@@ -407,28 +416,55 @@ impl Studio {
         }
     }
 
-    fn generate(&mut self, ctx: &egui::Context) {
-        let Some(composition) =
-            self.selection
-                .composition(self.background, self.border_color, self.max_mb)
-        else {
-            return;
-        };
-        let name = format!("samsung-tv-3up-{}.jpg", crate::history::now());
-        let mut dialog = rfd::FileDialog::new()
-            .set_title("Generate 4K JPG")
-            .add_filter("JPEG image", &["jpg", "jpeg"])
-            .set_file_name(&name);
-        if let Some(folder) = &self.history.output_folder {
+    fn pick_output_folder(&mut self) {
+        let initial = self
+            .history
+            .output_directory(self.folder.as_deref())
+            .filter(|folder| folder.is_dir())
+            .or_else(|| self.folder.clone());
+        let mut dialog = rfd::FileDialog::new().set_title("Choose output folder");
+        if let Some(folder) = initial {
             dialog = dialog.set_directory(folder);
         }
+        if let Some(folder) = dialog.pick_folder() {
+            self.history.output_folder = Some(folder);
+            self.persist();
+        }
+    }
+
+    fn generate(&mut self, ctx: &egui::Context) {
+        let Some(composition) = self.selection.composition(
+            self.background,
+            self.border_color,
+            self.border_style,
+            self.border_width,
+            self.max_mb,
+        ) else {
+            return;
+        };
+        let Some(input_folder) = self.folder.as_deref() else {
+            self.fail("Choose a photo folder first".into());
+            return;
+        };
+        let directory = match self.history.prepare_output_directory(input_folder) {
+            Ok(directory) => directory,
+            Err(error) => {
+                self.fail(format!("{error:#}"));
+                return;
+            }
+        };
+        let name = format!("samsung-tv-3up-{}.jpg", crate::history::now());
+        let dialog = rfd::FileDialog::new()
+            .set_title("Generate 4K JPG")
+            .add_filter("JPEG image", &["jpg", "jpeg"])
+            .set_file_name(&name)
+            .set_directory(directory);
         let Some(mut path) = dialog.save_file() else {
             return;
         };
         if path.extension().is_none() {
             path.set_extension("jpg");
         }
-        self.history.output_folder = path.parent().map(|p| p.to_path_buf());
         self.exporting = true;
         self.status = "Rendering your full-resolution composition...".into();
         self.status_error = false;
@@ -783,9 +819,10 @@ impl Studio {
             });
     }
 
-    fn export_panel(&mut self, ctx: &egui::Context) {
+    fn export_panel(&mut self, ctx: &egui::Context) -> f32 {
         egui::SidePanel::right("export").resizable(false).exact_width(286.0).frame(egui::Frame::new().fill(PANEL).inner_margin(22)).show(ctx, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| {
+            let settings_height = (ui.available_height() - 92.0).max(160.0);
+            egui::ScrollArea::vertical().max_height(settings_height).auto_shrink([false, false]).show(ui, |ui| {
                 eyebrow(ui, "03  /  THE FINISHING TOUCH");
                 ui.add_space(18.0);
                 ui.label(RichText::new("Made for the\nbig screen.").size(27.0).strong().color(TEXT));
@@ -794,7 +831,7 @@ impl Studio {
                 ui.add_space(24.0);
                 info_row(ui, "RESOLUTION", "3840 × 2160");
                 info_row(ui, "FORMAT", "JPG · 4:4:4 color");
-                info_row(ui, "BORDER WIDTH", "8 px");
+                info_row(ui, "BORDER WIDTH", &format!("{} px", self.border_width));
                 ui.add_space(18.0);
                 ui.separator();
                 ui.add_space(18.0);
@@ -819,6 +856,19 @@ impl Studio {
                     if ui.small_button("White").clicked() { self.border_color = crate::layout::default_border_color(); }
                 });
                 if previous != (self.background, self.border_color) { self.persist(); }
+                ui.add_space(12.0);
+                let previous_border = (self.border_style, self.border_width);
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Style").size(11.0).color(MUTED));
+                    egui::ComboBox::from_id_salt("border_style").selected_text(self.border_style.label()).width(125.0).show_ui(ui, |ui| {
+                        for style in BorderStyle::ALL { ui.selectable_value(&mut self.border_style, style, style.label()); }
+                    });
+                });
+                ui.scope(|ui| {
+                    ui.spacing_mut().slider_width = (ui.available_width() - 110.0).clamp(60.0, 130.0);
+                    ui.add(egui::Slider::new(&mut self.border_width, crate::border::MIN_WIDTH..=crate::border::MAX_WIDTH).text("Width").suffix(" px"));
+                });
+                if previous_border != (self.border_style, self.border_width) { self.persist(); }
                 ui.add_space(24.0);
                 eyebrow(ui, "OUTPUT SIZE LIMIT");
                 ui.add_space(7.0);
@@ -835,12 +885,24 @@ impl Studio {
                 ui.add_space(10.0);
                 ui.label(RichText::new("Best quality within your limit. Simple images may produce smaller files.").size(11.0).color(MUTED));
                 ui.add_space(26.0);
-                let ready = self.selection.count() == 3 && !self.exporting;
-                let button = egui::Button::new(RichText::new(if self.exporting { "Generating..." } else { "Generate 4K JPG" }).strong().size(14.0).color(BG)).fill(ACCENT).corner_radius(8);
-                if ui.add_enabled_ui(ready, |ui| ui.add_sized([ui.available_width(), 48.0], button)).inner.clicked() { self.generate(ctx); }
-                ui.add_space(9.0);
-                ui.label(RichText::new(if self.selection.count() < 3 { format!("Choose {} more photo{} to continue", 3 - self.selection.count(), if self.selection.count() == 2 { "" } else { "s" }) } else { "Choose a location when you generate.".into() }).size(10.0).color(MUTED));
-                ui.add_space(22.0);
+                eyebrow(ui, "OUTPUT FOLDER");
+                ui.add_space(7.0);
+                if let Some(folder) = self.history.output_directory(self.folder.as_deref()) {
+                    let path = folder.display().to_string();
+                    ui.add(egui::Label::new(RichText::new(&path).size(11.0).color(TEXT)).truncate()).on_hover_text(path);
+                } else {
+                    ui.label(RichText::new("Choose a photo folder first").size(11.0).color(MUTED));
+                }
+                ui.horizontal(|ui| {
+                    if ui.add_enabled(!self.exporting, egui::Button::new("Change folder")).clicked() { self.pick_output_folder(); }
+                    if ui.add_enabled(self.history.output_folder.is_some() && !self.exporting, egui::Button::new("Use default")).clicked() {
+                        self.history.output_folder = None;
+                        self.persist();
+                    }
+                });
+                ui.label(RichText::new(if self.history.output_folder.is_none() { "Default: output inside your photo folder" } else { "Custom folder, remembered between sessions" }).size(10.0).color(MUTED));
+                ui.add_space(18.0);
+
                 if let Some(path) = &self.last_export {
                     egui::Frame::new().fill(CARD).corner_radius(8).inner_margin(12).show(ui, |ui| {
                         ui.colored_label(ACCENT, "Export saved");
@@ -862,7 +924,15 @@ impl Studio {
                 ui.add_space(5.0);
                 ui.label(RichText::new("Even spacing. Custom colors.\nNo stretching. No uploads.").size(11.0).color(MUTED));
             });
-        });
+            ui.add_space(12.0);
+                let ready = self.selection.count() == 3 && !self.exporting;
+                let button = egui::Button::new(RichText::new(if self.exporting { "Generating..." } else { "Generate 4K JPG" }).strong().size(14.0).color(BG)).fill(ACCENT).corner_radius(8);
+                if ui.add_enabled_ui(ready, |ui| ui.add_sized([ui.available_width(), 48.0], button)).inner.clicked() { self.generate(ctx); }
+                ui.add_space(9.0);
+                ui.label(RichText::new(if self.selection.count() < 3 { format!("Choose {} more photo{} to continue", 3 - self.selection.count(), if self.selection.count() == 2 { "" } else { "s" }) } else { "Confirm the filename in the Save dialog.".into() }).size(10.0).color(MUTED));
+
+            ui.min_rect().width()
+        }).inner
     }
 
     fn canvas(&mut self, ui: &mut Ui) -> Rect {
@@ -909,7 +979,7 @@ impl Studio {
                 vec2(pixel.width as f32, pixel.height as f32) * scale,
             );
             targets[i] = outer;
-            let inner = outer.shrink(BORDER as f32 * scale);
+            let inner = outer.shrink(self.border_width as f32 * scale);
             let response = ui.interact(outer, ui.id().with(("slot", i)), Sense::click_and_drag());
             response.widget_info(|| {
                 egui::WidgetInfo::selected(
@@ -928,14 +998,13 @@ impl Studio {
             if response.clicked() {
                 self.selection.active = i;
             }
-            ui.painter().rect_filled(
+            paint_preview_border(
+                ui.painter(),
                 outer,
-                0.0,
-                Color32::from_rgb(
-                    self.border_color[0],
-                    self.border_color[1],
-                    self.border_color[2],
-                ),
+                self.border_color,
+                self.border_style,
+                self.border_width,
+                scale,
             );
             if let Some(placement) = &self.selection.slots[i] {
                 let texture = self
@@ -945,7 +1014,10 @@ impl Studio {
                 if let Some(texture) = texture {
                     let [x, y, w, h] = placement.crop.source_rect(
                         [texture.size()[0] as u32, texture.size()[1] as u32],
-                        [pixel.width - BORDER * 2, pixel.height - BORDER * 2],
+                        [
+                            pixel.width - self.border_width * 2,
+                            pixel.height - self.border_width * 2,
+                        ],
                     );
                     let uv = Rect::from_min_size(
                         egui::pos2(x / texture.size()[0] as f32, y / texture.size()[1] as f32),
@@ -1008,7 +1080,10 @@ impl Studio {
                 ) {
                     let [_, _, crop_w, crop_h] = start.source_rect(
                         dimensions,
-                        [pixel.width - BORDER * 2, pixel.height - BORDER * 2],
+                        [
+                            pixel.width - self.border_width * 2,
+                            pixel.height - self.border_width * 2,
+                        ],
                     );
                     // The crop is anchored at pointer-down, so use the complete gesture.
                     // A per-frame delta would snap back when the pointer pauses.
@@ -1510,3 +1585,46 @@ fn status_dot(ui: &mut Ui, color: Color32) {
 #[cfg(test)]
 #[path = "app_tests.rs"]
 mod tests;
+
+fn paint_preview_border(
+    painter: &egui::Painter,
+    outer: Rect,
+    color: [u8; 3],
+    style: BorderStyle,
+    width: u32,
+    scale: f32,
+) {
+    let mut mesh = egui::Mesh::default();
+    for depth in 0..width {
+        let a = outer.shrink(depth as f32 * scale);
+        let b = a.shrink(scale);
+        let faces = [
+            [a.left_top(), a.right_top(), b.right_top(), b.left_top()],
+            [a.left_bottom(), a.left_top(), b.left_top(), b.left_bottom()],
+            [
+                a.right_bottom(),
+                a.left_bottom(),
+                b.left_bottom(),
+                b.right_bottom(),
+            ],
+            [
+                a.right_top(),
+                a.right_bottom(),
+                b.right_bottom(),
+                b.right_top(),
+            ],
+        ];
+        for (points, rgb) in faces
+            .into_iter()
+            .zip(style.ring_colors(color, depth, width))
+        {
+            let index = mesh.vertices.len() as u32;
+            for point in points {
+                mesh.colored_vertex(point, Color32::from_rgb(rgb[0], rgb[1], rgb[2]));
+            }
+            mesh.add_triangle(index, index + 1, index + 2);
+            mesh.add_triangle(index, index + 2, index + 3);
+        }
+    }
+    painter.add(egui::Shape::mesh(mesh));
+}

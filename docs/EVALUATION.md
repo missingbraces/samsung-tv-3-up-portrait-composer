@@ -8,7 +8,7 @@ Gesture tests simulate real egui pointer frames. They check all six source-to-de
 
 Engine tests cover geometry, aspect ratio, EXIF rotation, corrupt files, folder filtering, crop bounds, reorder semantics, decimal size limits, JPEG quality search, revision-aware history, history corruption, schema mismatch, atomic no-clobber output, duplicate inputs, and failed export cleanup.
 
-The real-photo evaluator uses the 12 filenames provided with the original request. It renders four groups at three size ceilings. The fourth group includes a noncentered zoom crop and pure-black background and a custom border color. A template scan independently verifies frame edges. Every export must decode to 3840 × 2160 and stay within its size ceiling. Every border pixel must match the selected border color before JPEG compression. JPEG artifacts make exact postcompression border colors unsuitable as a gate.
+The real-photo evaluator uses the 12 filenames provided with the original request. It renders four groups at three size ceilings. The fourth group includes a noncentered zoom crop and pure-black background and a custom border color. A template scan independently verifies frame edges. Every export must decode to 3840 × 2160 and stay within its size ceiling. Every border pixel must match its selected style shading before JPEG compression. The four groups exercise Flat at 8 px, Soft bevel at 8 px, Raised at 10 px, and Inset at 12 px. JPEG artifacts make exact postcompression border colors unsuitable as a gate.
 
 Performance values are observations tied to machine, build profile, and workload. Compare release builds on the same machine. Investigate a repeatable slowdown above 20 percent over three runs before changing the accepted baseline. Do not hard-fail tests on a single timing sample.
 
@@ -19,9 +19,11 @@ Use a 2560 × 1440 monitor, plus a 1120 × 740 window for overflow checks. Check
 | Area | Acceptance |
 | --- | --- |
 | Library | Smooth scrolling, legible filenames, selection count, portrait filtering, clear generated styling |
+| Borders | Review all styles at 8, 10, and 12 px. Inspect whole frames plus magnified corners. Flat white 8 px must preserve the original appearance |
 | Canvas | Correct borders and spacing, sharp previews, selection outline excluded from export |
 | Arrange | Drag to each destination, drop outside to cancel, arrow controls preserve crop |
 | Crop | Select all slots, pan to every edge, zoom 1× to 3×, reset without gaps or stretching |
+| Output folder | Default input/output, create on generate, switch input folders, persist a custom folder, reset, cancel picker, blocked folder error |
 | Generate | Native save dialog, cancel leaves state intact, repeated filename does not overwrite |
 | File size | Test 1.5, 4.5, 10.5 MB. Actual size is shown and never exceeds the limit |
 | History | Restart after export, generated photos stay dimmed, edited photos become available |

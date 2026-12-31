@@ -10,7 +10,7 @@ use std::{
 use triptych_studio::{
     catalog::FileStamp,
     export::{compose, encode_to_budget, write_new},
-    layout::{BORDER, Background, FRAMES, HEIGHT, WIDTH},
+    layout::{Background, FRAMES, HEIGHT, WIDTH},
     model::{Composition, Crop, Placement},
     photos::load_oriented,
 };
@@ -78,7 +78,7 @@ fn template_check(path: &Path) -> Result<serde_json::Value> {
     )
 }
 
-fn geometry_check(image: &RgbImage, background: [u8; 3], border: [u8; 3]) -> Result<()> {
+fn geometry_check(image: &RgbImage, composition: &Composition) -> Result<()> {
     anyhow::ensure!(image.dimensions() == (WIDTH, HEIGHT), "Wrong dimensions");
     for (x, y) in [
         (0, 0),
@@ -90,24 +90,34 @@ fn geometry_check(image: &RgbImage, background: [u8; 3], border: [u8; 3]) -> Res
         (100, 1944),
     ] {
         anyhow::ensure!(
-            image.get_pixel(x, y).0 == background,
+            image.get_pixel(x, y).0 == composition.background.rgb(),
             "Background mismatch at {x},{y}"
         );
     }
     for frame in FRAMES {
-        let inner = frame.inset(BORDER);
-        for y in frame.y..frame.y + frame.height {
-            for x in frame.x..frame.x + frame.width {
-                if x < inner.x
-                    || x >= inner.x + inner.width
-                    || y < inner.y
-                    || y >= inner.y + inner.height
-                {
-                    anyhow::ensure!(
-                        image.get_pixel(x, y).0 == border,
-                        "Border mismatch at {x},{y}"
-                    );
-                }
+        for depth in 0..composition.border_width {
+            let [top, left, bottom, right] = composition.border_style.ring_colors(
+                composition.border_color,
+                depth,
+                composition.border_width,
+            );
+            let (x0, x1, y0, y1) = (
+                frame.x + depth,
+                frame.x + frame.width - 1 - depth,
+                frame.y + depth,
+                frame.y + frame.height - 1 - depth,
+            );
+            for x in x0..=x1 {
+                anyhow::ensure!(
+                    image.get_pixel(x, y0).0 == top && image.get_pixel(x, y1).0 == bottom,
+                    "Horizontal border mismatch"
+                );
+            }
+            for y in y0 + 1..y1 {
+                anyhow::ensure!(
+                    image.get_pixel(x0, y).0 == left && image.get_pixel(x1, y).0 == right,
+                    "Vertical border mismatch"
+                );
             }
         }
     }
@@ -163,6 +173,8 @@ fn run() -> Result<()> {
             } else {
                 Background::Template
             },
+            border_style: triptych_studio::border::BorderStyle::ALL[group],
+            border_width: [8, 8, 10, 12][group],
             border_color: if group == 3 {
                 [220, 190, 130]
             } else {
@@ -172,11 +184,7 @@ fn run() -> Result<()> {
         };
         let render_start = Instant::now();
         let image = compose(&composition)?;
-        geometry_check(
-            &image,
-            composition.background.rgb(),
-            composition.border_color,
-        )?;
+        geometry_check(&image, &composition)?;
         let render_ms = render_start.elapsed().as_millis();
         for max_mb in [1.5, 4.5, 10.5] {
             let encoding = Instant::now();
@@ -192,7 +200,7 @@ fn run() -> Result<()> {
             );
             let path = output.join(format!("group-{}-limit-{max_mb:.1}mb.jpg", group + 1));
             write_new(&path, &bytes)?;
-            let result = json!({"group": group + 1, "max_mb": max_mb, "actual_bytes": bytes.len(), "quality": quality, "render_ms": render_ms, "encode_ms": encoding.elapsed().as_millis(), "geometry_passed": true, "decode_passed": true, "size_passed": true, "file": path});
+            let result = json!({"group": group + 1, "max_mb": max_mb, "actual_bytes": bytes.len(), "quality": quality, "render_ms": render_ms, "encode_ms": encoding.elapsed().as_millis(), "border_style": composition.border_style, "border_width": composition.border_width, "geometry_passed": true, "decode_passed": true, "size_passed": true, "file": path});
             println!("{}", result);
             results.push(result);
         }

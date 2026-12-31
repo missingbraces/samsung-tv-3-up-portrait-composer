@@ -1,5 +1,5 @@
 use crate::{
-    layout::{BORDER, FRAMES, HEIGHT, WIDTH},
+    layout::{FRAMES, HEIGHT, WIDTH},
     model::{Composition, Crop, budget_bytes},
     photos::load_portrait,
 };
@@ -43,6 +43,10 @@ pub fn crop_resize(source: &RgbImage, crop: Crop, target: [u32; 2]) -> RgbImage 
 
 pub fn compose(composition: &Composition) -> Result<RgbImage> {
     budget_bytes(composition.max_mb)?;
+    anyhow::ensure!(
+        (crate::border::MIN_WIDTH..=crate::border::MAX_WIDTH).contains(&composition.border_width),
+        "Border width must be between 8 and 12 pixels"
+    );
     for i in 0..3 {
         for j in i + 1..3 {
             anyhow::ensure!(
@@ -56,13 +60,15 @@ pub fn compose(composition: &Composition) -> Result<RgbImage> {
         placement.file.verify()?;
         let source = load_portrait(&placement.file.path)?;
         placement.file.verify()?;
-        let inner = frame.inset(BORDER);
+        let inner = frame.inset(composition.border_width);
         let photo = crop_resize(&source, placement.crop, [inner.width, inner.height]);
-        for y in frame.y..frame.y + frame.height {
-            for x in frame.x..frame.x + frame.width {
-                output.put_pixel(x, y, Rgb(composition.border_color));
-            }
-        }
+        crate::border::paint_frame(
+            &mut output,
+            frame,
+            composition.border_color,
+            composition.border_style,
+            composition.border_width,
+        );
         imageops::replace(&mut output, &photo, i64::from(inner.x), i64::from(inner.y));
     }
     Ok(output)

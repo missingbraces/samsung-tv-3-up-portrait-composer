@@ -13,7 +13,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-pub const SCHEMA: u32 = 2;
+pub const SCHEMA: u32 = 4;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Addition {
@@ -40,6 +40,8 @@ pub struct History {
     pub max_mb: f32,
     pub background: Background,
     pub border_color: [u8; 3],
+    pub border_style: crate::border::BorderStyle,
+    pub border_width: u32,
     pub sort_order: crate::catalog::PhotoSort,
     pub sort_descending: bool,
 }
@@ -55,6 +57,8 @@ impl Default for History {
             max_mb: DEFAULT_MB,
             background: Background::default(),
             border_color: crate::layout::default_border_color(),
+            border_style: crate::border::BorderStyle::default(),
+            border_width: crate::border::default_width(),
             sort_order: crate::catalog::PhotoSort::default(),
             sort_descending: false,
         }
@@ -79,12 +83,39 @@ impl History {
             (1..=SCHEMA).contains(&history.schema),
             "History was written by a newer app. The original file has been preserved."
         );
+        // Before schema 3 this held the last Save As location, not an explicit preference.
+        if history.schema < 3 {
+            history.output_folder = None;
+        }
         history.schema = SCHEMA;
+        history.border_width = history
+            .border_width
+            .clamp(crate::border::MIN_WIDTH, crate::border::MAX_WIDTH);
         if !history.max_mb.is_finite() {
             history.max_mb = DEFAULT_MB;
         }
         history.max_mb = history.max_mb.clamp(MIN_MB, MAX_MB);
         Ok(history)
+    }
+
+    /// An unset preference follows the active source folder, including after a folder switch.
+    pub fn output_directory(&self, input_folder: Option<&Path>) -> Option<PathBuf> {
+        self.output_folder
+            .clone()
+            .or_else(|| input_folder.map(|folder| folder.join("output")))
+    }
+
+    pub fn prepare_output_directory(&self, input_folder: &Path) -> Result<PathBuf> {
+        let directory = self
+            .output_directory(Some(input_folder))
+            .context("Choose a photo folder first")?;
+        fs::create_dir_all(&directory).with_context(|| {
+            format!(
+                "Cannot create output folder {}. Choose another output folder.",
+                directory.display()
+            )
+        })?;
+        Ok(directory)
     }
     pub fn save(&self, path: &Path) -> Result<()> {
         let parent = path.parent().context("History needs a parent directory")?;

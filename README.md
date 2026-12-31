@@ -11,15 +11,35 @@ On this Mac, open **dist/Samsung TV 3-Up Portrait Composer.app** after running t
 3. Sort your library by **Filename**, **Creation date**, or **Modification date**. Toggle the direction for A to Z or Z to A, or oldest or newest first. Creation date is the filesystem creation timestamp. Missing creation dates sort last.
 4. Use **Arrange** to drag photos between the three frames. Arrow buttons also move slots.
 5. Use **Adjust crop** to pan inside a frame. Select a photo and use its zoom slider for a closer crop. **Reset crop** restores the centered fit.
-6. Choose background and border colors, then the size limit. Click **Generate 4K JPG**, then choose a new output filename.
+6. Choose background and border colors, then the size limit. Set **Output folder** if needed. Click **Generate 4K JPG**, then confirm a new output filename.
 
 The source photos are never modified. The app refuses to overwrite existing output files, including source images. Generated photos appear dimmed and remain reusable. The **Available** filter hides generated photos. **History** lists exports and photos previously added to compositions.
 
 Shortcuts: Command+O on Mac or Ctrl+O on Windows opens a folder. Command+Enter or Ctrl+Enter generates a composition.
 
+## Border styles
+
+Choose **Flat**, **Soft bevel**, **Raised**, or **Inset** in the export settings. The default remains flat white at **8 px**. A width slider supports **8–12 px**. Embossed styles use restrained highlights and shadows from the upper left. They keep the same outer frame bounds and also work with custom border colors. Style and width are remembered.
+
+The preview and JPG renderer share the same shading rules. To inspect all styles at 8, 10, and 12 px with magnified corner details:
+
+```sh
+cargo run --locked --release --example border_samples -- /path/to/portrait.jpg output/border-review.png
+```
+
+The review image has Flat, Soft bevel, Raised, and Inset in rows, with 8, 10, and 12 px in columns.
+
+## Output folder
+
+By default, exports go to an `output` subfolder inside the selected input photo folder. For example, selecting `Pictures/Holiday` defaults to `Pictures/Holiday/output`. The app creates that subfolder when you generate an image.
+
+Use **Change folder** in the export panel to choose another location. A custom folder is remembered between sessions and remains selected when you switch input folders. **Use default** restores the source-relative `output` folder and follows subsequent input-folder changes.
+
+The Save dialog starts in the configured folder and lets you confirm the filename. Choosing another location in that dialog applies to that export only. It does not replace your configured preference. Output files are never overwritten.
+
 ## Layout and JPEG sizing
 
-The output measures 3840 × 2160. The three identical frames are centered horizontally and vertically. Side margins and both gaps are 96 pixels. Top and bottom margins are 216 pixels. Borders remain 8 pixels wide.
+The output measures 3840 × 2160. The three identical frames are centered horizontally and vertically. Side margins and both gaps are 96 pixels. Top and bottom margins are 216 pixels. Borders default to 8 pixels wide and can be adjusted from 8 to 12 pixels.
 
 | Position | X | Y | Width | Height |
 | --- | ---: | ---: | ---: | ---: |

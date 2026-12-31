@@ -131,3 +131,30 @@ fn canvas_drag_swaps_every_pair_of_positions_with_crop_intact() {
         }
     }
 }
+
+#[test]
+fn export_controls_fit_the_sidebar_at_thin_border_widths() {
+    let data = tempfile::tempdir().unwrap();
+    for width in [8, 10, 12] {
+        let ctx = egui::Context::default();
+        let mut app = test_app(&ctx, data.path());
+        app.border_width = width;
+        app.border_style = BorderStyle::Raised;
+        let mut content_width = 0.0;
+        let _ = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1120.0, 740.0))),
+                ..Default::default()
+            },
+            |ctx| {
+                app.top_bar(ctx);
+                app.status_bar(ctx);
+                content_width = app.export_panel(ctx);
+            },
+        );
+        assert!(
+            content_width <= 242.5,
+            "Sidebar content expanded to {content_width} px at border width {width}"
+        );
+    }
+}

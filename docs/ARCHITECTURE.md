@@ -21,7 +21,8 @@ A standalone executable is built for each OS and CPU architecture. The Mac app b
 | --- | --- |
 | `catalog` | File discovery and canonical file revision identity |
 | `photos` | Bounded image decoding and EXIF normalization |
-| `layout` | Measured pixel geometry and background colors |
+| `layout` | Centered pixel geometry and background colors |
+| `border` | Shared thin-border shading and pixel rendering |
 | `model` | Composition, slot selection, crop math, size validation |
 | `export` | Full-resolution rendering, JPEG size search, atomic output |
 | `history` | Versioned local activity and atomic JSON persistence |
@@ -45,7 +46,7 @@ The file revision identity is a pragmatic local-workflow tradeoff. It avoids has
 
 ## Recommendations for future changes
 
-Keep new image behavior in the shared engine. Keep OS integration behind narrow boundaries. Add a small module when a distinct responsibility emerges, rather than creating traits for hypothetical backends. History schema 2 adds custom colors and sorting preferences. Loading schema 1 supplies compatible defaults and upgrades the schema in memory. A regression fixture verifies preserved exports.
+Keep new image behavior in the shared engine. Keep OS integration behind narrow boundaries. Add a small module when a distinct responsibility emerges, rather than creating traits for hypothetical backends. History schema 2 adds custom colors and sorting preferences. Loading schema 1 supplies compatible defaults and upgrades the schema in memory. A regression fixture verifies preserved exports. Schema 3 defines the output folder as an explicit override. Legacy last-save locations reset to the source-relative default during migration. The default is resolved from the active source folder and created on demand before opening the Save dialog. Schema 4 adds border style and width. Older records default to flat at 8 px, and schema-3 custom output folders are preserved. Border width changes inset the photo and keep the outer frame geometry fixed.
 
 For broader distribution, prioritize signed Windows binaries, Apple signing and notarization, cross-architecture artifacts, accessibility testing, and managed ICC conversion. Those require distribution targets or user requirements beyond this local build.
 

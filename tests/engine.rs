@@ -29,6 +29,8 @@ fn composition(folder: &Path) -> Composition {
         }),
         background: Background::Template,
         border_color: [255; 3],
+        border_style: Default::default(),
+        border_width: 8,
         max_mb: 4.5,
     }
 }
@@ -106,7 +108,7 @@ fn reorder_carries_the_crop_and_preserves_unique_files() {
     assert_eq!(selection.count(), 2);
     assert!(
         selection
-            .composition(Background::Black, [255; 3], 4.5)
+            .composition(Background::Black, [255; 3], Default::default(), 8, 4.5)
             .is_none()
     );
 }
@@ -350,10 +352,12 @@ fn legacy_history_migrates_without_losing_exports_or_default_colors() {
     for field in ["border_color", "sort_order", "sort_descending"] {
         value.as_object_mut().unwrap().remove(field);
     }
-    value["exports"][0]["composition"]
-        .as_object_mut()
-        .unwrap()
-        .remove("border_color");
+    for field in ["border_color", "border_style", "border_width"] {
+        value["exports"][0]["composition"]
+            .as_object_mut()
+            .unwrap()
+            .remove(field);
+    }
     let path = folder.path().join("history.json");
     fs::write(&path, serde_json::to_vec(&value).unwrap()).unwrap();
     let restored = History::load(&path).unwrap();
@@ -362,4 +366,173 @@ fn legacy_history_migrates_without_losing_exports_or_default_colors() {
     assert_eq!(restored.border_color, [255; 3]);
     assert_eq!(restored.exports[0].composition.border_color, [255; 3]);
     assert_eq!(restored.background.rgb(), [51; 3]);
+}
+
+#[test]
+fn default_output_follows_the_input_folder_and_is_created_on_demand() {
+    let root = tempfile::tempdir().unwrap();
+    let first = root.path().join("photos-one");
+    let second = root.path().join("photos-two");
+    fs::create_dir_all(&first).unwrap();
+    fs::create_dir_all(&second).unwrap();
+    let history = History::default();
+    assert!(history.output_directory(None).is_none());
+    assert_eq!(
+        history.output_directory(Some(&first)),
+        Some(first.join("output"))
+    );
+    assert!(!first.join("output").exists());
+    assert_eq!(
+        history.prepare_output_directory(&first).unwrap(),
+        first.join("output")
+    );
+    assert!(first.join("output").is_dir());
+    assert_eq!(
+        history.output_directory(Some(&second)),
+        Some(second.join("output"))
+    );
+    assert_eq!(
+        history.prepare_output_directory(&first).unwrap(),
+        first.join("output")
+    );
+}
+
+#[test]
+fn custom_output_folder_persists_and_can_be_reset_to_source_relative_default() {
+    let root = tempfile::tempdir().unwrap();
+    let custom = root.path().join("exports");
+    let input = root.path().join("photos");
+    let mut history = History {
+        output_folder: Some(custom.clone()),
+        ..Default::default()
+    };
+    assert_eq!(history.prepare_output_directory(&input).unwrap(), custom);
+    let path = root.path().join("history.json");
+    history.save(&path).unwrap();
+    assert_eq!(
+        History::load(&path).unwrap().output_directory(Some(&input)),
+        Some(custom)
+    );
+    history.output_folder = None;
+    assert_eq!(
+        history.output_directory(Some(&input)),
+        Some(input.join("output"))
+    );
+}
+
+#[test]
+fn output_folder_errors_preserve_files_and_legacy_save_location_is_not_a_custom_preference() {
+    let root = tempfile::tempdir().unwrap();
+    let blocked = root.path().join("output");
+    fs::write(&blocked, b"keep me").unwrap();
+    let history = History::default();
+    assert!(history.prepare_output_directory(root.path()).is_err());
+    assert_eq!(fs::read(&blocked).unwrap(), b"keep me");
+    let mut legacy = serde_json::to_value(History {
+        output_folder: Some(root.path().join("old-save-location")),
+        ..Default::default()
+    })
+    .unwrap();
+    legacy["schema"] = serde_json::json!(2);
+    let path = root.path().join("history.json");
+    fs::write(&path, serde_json::to_vec(&legacy).unwrap()).unwrap();
+    let migrated = History::load(&path).unwrap();
+    assert_eq!(migrated.schema, triptych_studio::history::SCHEMA);
+    assert_eq!(
+        migrated.output_directory(Some(root.path())),
+        Some(root.path().join("output"))
+    );
+}
+
+#[test]
+fn thin_embossed_borders_keep_geometry_and_subtle_shading_at_every_supported_width() {
+    use triptych_studio::{
+        border::{BorderStyle, paint_frame},
+        layout::PixelRect,
+    };
+    let frame = PixelRect {
+        x: 5,
+        y: 5,
+        width: 100,
+        height: 150,
+    };
+    for width in 8..=12 {
+        for style in BorderStyle::ALL {
+            for base in [[255; 3], [210, 180, 120], [40, 60, 80]] {
+                let sentinel = [13, 17, 21];
+                let mut image = RgbImage::from_pixel(110, 160, Rgb(sentinel));
+                paint_frame(&mut image, frame, base, style, width);
+                assert_eq!(image.get_pixel(4, 5).0, sentinel);
+                assert_eq!(image.get_pixel(5 + width, 5 + width).0, sentinel);
+                let painted = image.pixels().filter(|p| p.0 != sentinel).count();
+                assert_eq!(
+                    painted as u32,
+                    100 * 150 - (100 - width * 2) * (150 - width * 2)
+                );
+                for depth in 0..width {
+                    for color in style.ring_colors(base, depth, width) {
+                        for (actual, original) in color.into_iter().zip(base) {
+                            assert!(actual.abs_diff(original) <= 57);
+                        }
+                        if style == BorderStyle::Flat {
+                            assert_eq!(color, base);
+                        }
+                    }
+                }
+                assert_eq!(style.ring_colors(base, width / 2, width), [base; 4]);
+                let edge = style.ring_colors(base, 0, width);
+                match style {
+                    BorderStyle::Raised | BorderStyle::SoftBevel => {
+                        assert!(edge[0][0] > edge[2][0])
+                    }
+                    BorderStyle::Inset => assert!(edge[0][0] < edge[2][0]),
+                    BorderStyle::Flat => assert_eq!(edge[0], edge[2]),
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn border_preferences_persist_and_older_history_keeps_flat_eight_pixel_default() {
+    use triptych_studio::border::BorderStyle;
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("history.json");
+    let history = History {
+        border_style: BorderStyle::Raised,
+        border_width: 12,
+        output_folder: Some(folder.path().join("custom")),
+        ..Default::default()
+    };
+    history.save(&path).unwrap();
+    let restored = History::load(&path).unwrap();
+    assert_eq!(restored.border_style, BorderStyle::Raised);
+    assert_eq!(restored.border_width, 12);
+    let mut old = serde_json::to_value(history).unwrap();
+    old["schema"] = serde_json::json!(3);
+    old.as_object_mut().unwrap().remove("border_style");
+    old.as_object_mut().unwrap().remove("border_width");
+    fs::write(&path, serde_json::to_vec(&old).unwrap()).unwrap();
+    let restored = History::load(&path).unwrap();
+    assert_eq!(restored.border_style, BorderStyle::Flat);
+    assert_eq!(restored.border_width, 8);
+    assert_eq!(restored.output_folder, Some(folder.path().join("custom")));
+}
+
+#[test]
+fn raised_border_export_uses_selected_width_and_rejects_unsupported_sizes() {
+    use triptych_studio::border::BorderStyle;
+    let folder = tempfile::tempdir().unwrap();
+    let mut composition = composition(folder.path());
+    composition.border_style = BorderStyle::Raised;
+    composition.border_width = 12;
+    let image = compose(&composition).unwrap();
+    assert_eq!(image.get_pixel(96 + 11, 1000).0, [224; 3]);
+    assert!(image.get_pixel(96 + 12, 1000)[0] > 200);
+    assert!(image.get_pixel(96 + 12, 1000)[1] < 50);
+    assert_eq!(image.get_pixel(95, 1000).0, [51; 3]);
+    for invalid in [0, 7, 13, u32::MAX] {
+        composition.border_width = invalid;
+        assert!(compose(&composition).is_err());
+    }
 }

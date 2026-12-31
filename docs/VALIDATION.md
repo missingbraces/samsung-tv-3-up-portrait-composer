@@ -1,41 +1,36 @@
-# Local validation
+# Current validation
 
-Validated on the available Apple Silicon Mac using Rust 1.101.0. The release package is an ARM64 macOS app. A Windows x64 executable was also successfully cross-compiled with the matching official Rust 1.101.0 toolchain and MinGW-w64. Its runtime has not been tested on Windows.
+Validated locally on the available Apple Silicon Mac using Rust 1.101.0. The Mac release is ARM64. Windows x64 is cross-compiled with the matching official Rust toolchain and MinGW-w64. Native Windows GUI testing remains outstanding.
 
 ## Automated results
 
-- Formatting passes.
-- Clippy passes for all targets with warnings denied.
-- 17 tests pass. This includes 15 engine tests and two egui gesture regression tests.
-- The real-photo evaluator passes all 12 supplied inputs and 12 exports.
-- The supplied template passes the independent frame-edge measurement check.
-- All evaluation outputs decode to 3840 × 2160 and stay within their size limits.
+- Formatting and Clippy pass with warnings denied.
+- All 24 tests pass. This includes 21 engine and persistence tests and three egui interaction and layout tests.
+- All six drag-and-drop directions preserve the selected photo and crop.
+- Crop panning survives a stationary pointer and release.
+- Sidebar controls stay within their available width at an 1120 × 740 viewport and border widths 8, 10, and 12 px.
+- Border tests cover every style at every integer width from 8 through 12, with white and colored frames. Flat white at 8 px preserves the existing appearance.
+- Output-folder tests cover source-relative defaults, folder creation, input changes, persisted custom paths, resets, and blocked destinations.
+- Schema migrations preserve existing exports, flat 8 px defaults, and configured output folders.
+- The real-photo evaluator passes all 12 supplied inputs and all 12 JPG exports. Every JPG decodes to 3840 × 2160 and stays within its selected size ceiling.
 
-| Photo group | 1.5 MB limit | 4.5 MB limit | 10.5 MB limit |
-| --- | --- | --- | --- |
-| 1 | 1.48 MB / Q80 | 3.94 MB / Q97 | 7.03 MB / Q100 |
-| 2 | 1.47 MB / Q79 | 4.37 MB / Q98 | 6.73 MB / Q100 |
-| 3 | 1.49 MB / Q78 | 4.19 MB / Q97 | 7.35 MB / Q100 |
-| 4 | 1.47 MB / Q70 | 4.06 MB / Q96 | 7.63 MB / Q100 |
+| Group and style | Width | 1.5 MB limit | 4.5 MB limit | 10.5 MB limit |
+| --- | ---: | --- | --- | --- |
+| 1 / Flat | 8 px | 1.48 MB / Q80 | 3.94 MB / Q97 | 7.03 MB / Q100 |
+| 2 / SoftBevel | 8 px | 1.48 MB / Q79 | 4.38 MB / Q98 | 6.75 MB / Q100 |
+| 3 / Raised | 10 px | 1.47 MB / Q77 | 4.23 MB / Q97 | 7.39 MB / Q100 |
+| 4 / Inset | 12 px | 1.49 MB / Q70 | 4.10 MB / Q96 | 7.69 MB / Q100 |
 
-The maximum-quality outputs are naturally smaller than 10.5 MB. JPEG quality is an encoder parameter, not a measured perceptual score. Full machine-readable results and JPGs are in the ignored `output/eval-centered-colors/` folder.
+Quality is an encoder parameter rather than a perceptual score. Full JPGs and the machine-readable report are in the ignored `output/eval-border-styles/` folder. The reference-template check verifies the supplied reference independently. Current output geometry uses the later requested centered layout.
 
-## Native Mac checks
+## Visual and native Mac checks
 
-The packaged app opened successfully and listed 179 portraits from the supplied local folder. Three sample photos appeared in the correct template. Selection, slot reordering, zoom controls, background choices, both slider endpoints, and the native save dialog were exercised.
+The packaged Mac app was exercised with the supplied photos and an isolated local data directory. The UI exposes Flat, Soft bevel, Raised, and Inset styles. Raised at 12 px updates the preview and width readout. The first-launch appearance remains flat white at 8 px.
 
-A native GUI export produced a 4,498,149-byte JPG at quality 98. Its three filenames appeared in history. The library dimmed all three generated photos. After closing and reopening the app with the same isolated data directory, the generated count remained three.
+A contact sheet in `output/border-options-review.png` was inspected at widths 8, 10, and 12 px. Each style includes a scaled full frame and magnified upper-left and lower-right corner details. Highlights and shadows remain restrained, including at 8 px.
 
-The UI review found clipped footer controls and missing arrow glyphs. The final build fixes both. Crop panning was also corrected after inspection found that a per-frame drag delta could reset the position while the pointer paused. A real pointer-frame regression test now verifies that panning holds its position through pause and release. Both gesture tests pass. The reorder test covers all six source-to-destination combinations.
+The native Save dialog opens in the input folder's `output` directory. That folder is created before the dialog opens. Cancelling leaves the composition intact. The Generate button stays below the scrolling settings. Prior native smoke checks verified JPG publication, generated-photo styling, and history after restart.
 
-The final 1680 × 1000 content viewport was visually inspected. A separate 1120 × 740 native device check and a Windows GUI run remain manual checklist items. Do not describe those as validated.
+The full interface was inspected in a 1680 × 1000 content viewport. The compact sidebar has a headless layout regression test. A separate full native 1120 × 740 device check remains a manual checklist item.
 
-The Mac package has an ad hoc local signature. Its executable links to macOS system libraries and frameworks only. It does not require Homebrew or Rust to run. Apple notarization and Windows signing are not part of this local validation.
-
-## Windows artifact checks
-
-The Windows executable is a 64-bit PE GUI application built for `x86_64-pc-windows-gnu`. C runtime linkage is static where supported. The PE import table was inspected to check for external runtime DLL requirements. The native Windows CI job remains responsible for MSVC compilation and runtime tests on a Windows host. Cross-compilation alone does not validate native dialogs, rendering drivers, or filesystem behavior on a PC.
-
-## Centered layout and color update
-
-The current package uses identical centered frames and equal gaps. Regression tests verify all margins, custom background and border colors, sorting direction, missing creation timestamps, and schema-1 history migration to schema 2. The updated real-photo run passed all 12 exports. The renamed Mac UI exposes both color pickers and all three sort modes. Creation-date sorting was exercised on the supplied folder.
+The Mac package has a local ad hoc signature and links only to macOS system libraries and frameworks. It does not require Rust or Homebrew to run. Windows PE imports were checked for external runtime DLLs. Apple notarization and Windows signing are distribution steps beyond these local checks.
