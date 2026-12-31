@@ -140,6 +140,7 @@ fn export_controls_fit_the_sidebar_at_thin_border_widths() {
         let mut app = test_app(&ctx, data.path());
         app.set_layout(LayoutMode::Two);
         app.separation = 384;
+        app.vertical_margin = 720;
         app.border_width = width;
         app.border_style = BorderStyle::Raised;
         let mut content_width = 0.0;
@@ -214,6 +215,7 @@ fn reset_controls_restores_active_layout_defaults_and_preserves_the_work() {
         app.set_layout(mode);
         let selected = app.selection.slots.clone();
         app.separation = 32;
+        app.vertical_margin = 600;
         app.border_width = 30;
         app.border_style = BorderStyle::Inset;
         app.background = Background::Black;
@@ -224,6 +226,7 @@ fn reset_controls_restores_active_layout_defaults_and_preserves_the_work() {
         app.reset_controls();
         assert_eq!(app.layout_mode, mode);
         assert_eq!(app.separation, mode.default_gap());
+        assert_eq!(app.vertical_margin, 200);
         assert_eq!(app.border_width, 12);
         assert_eq!(app.border_style, BorderStyle::SoftBevel);
         assert_eq!(app.background, Background::Template);
@@ -238,6 +241,7 @@ fn reset_controls_restores_active_layout_defaults_and_preserves_the_work() {
         }
         let loaded = History::load(app.history_path.as_ref().unwrap()).unwrap();
         assert_eq!(loaded.separation, mode.default_gap());
+        assert_eq!(loaded.vertical_margin, 200);
         assert_eq!(loaded.border_width, 12);
     }
 }

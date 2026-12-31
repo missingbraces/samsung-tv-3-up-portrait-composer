@@ -31,6 +31,7 @@ fn composition(folder: &Path) -> Composition {
             .collect(),
         layout_mode: Default::default(),
         separation: 96,
+        vertical_margin: 200,
         background: Background::Template,
         border_color: [255; 3],
         border_style: triptych_studio::border::BorderStyle::Flat,
@@ -766,4 +767,99 @@ fn schema_six_two_up_default_updates_without_changing_custom_gaps() {
     history.separation = 256;
     history.save(&path).unwrap();
     assert_eq!(History::load(&path).unwrap().separation, 256);
+}
+
+#[test]
+fn two_up_vertical_margin_resizes_portraits_proportionally_without_changing_the_gap() {
+    use triptych_studio::layout::LayoutMode;
+    let mode = LayoutMode::Two;
+    for margin in 0..=720 {
+        for gap in [32, 200, 384] {
+            for border in [8, 12, 30] {
+                let frames = mode.frames_with_margin(gap, border, margin);
+                for frame in &frames {
+                    assert_eq!(frame.y, margin);
+                    assert_eq!(HEIGHT - frame.y - frame.height, margin);
+                    assert_eq!(frame.height, HEIGHT - 2 * margin);
+                    assert!((frame.width * 3).abs_diff(frame.height * 2) <= 1);
+                    let photo = frame.inset(border);
+                    assert!(photo.width > 0 && photo.height > 0);
+                }
+                assert_eq!(frames[1].x - frames[0].x - frames[0].width, gap);
+                assert_eq!(frames[0].x, WIDTH - frames[1].x - frames[1].width);
+            }
+        }
+    }
+    assert!(
+        mode.frames_with_margin(200, 12, 100)[0].height
+            > mode.frames_with_margin(200, 12, 400)[0].height
+    );
+    assert_eq!(
+        mode.frames_with_margin(200, 12, 200),
+        mode.frames_with_border(200, 12)
+    );
+    let three = LayoutMode::Three;
+    assert_eq!(
+        three.frames_with_margin(96, 30, 600),
+        three.frames_with_border(96, 30)
+    );
+}
+
+#[test]
+fn two_up_custom_margin_exports_at_matching_edges_and_rejects_unsupported_margins() {
+    use triptych_studio::layout::LayoutMode;
+    let folder = tempfile::tempdir().unwrap();
+    let mut c = composition(folder.path());
+    c.layout_mode = LayoutMode::Two;
+    c.placements.truncate(2);
+    c.separation = 200;
+    c.vertical_margin = 400;
+    let image = compose(&c).unwrap();
+    let frames = c
+        .layout_mode
+        .frames_with_margin(c.separation, c.border_width, c.vertical_margin);
+    for frame in &frames {
+        assert_eq!(image.get_pixel(frame.x, 399).0, c.background.rgb());
+        assert_eq!(image.get_pixel(frame.x, 400).0, c.border_color);
+        assert_eq!(image.get_pixel(frame.x, HEIGHT - 401).0, c.border_color);
+        assert_eq!(image.get_pixel(frame.x, HEIGHT - 400).0, c.background.rgb());
+    }
+    c.vertical_margin = 721;
+    assert!(compose(&c).is_err());
+    c.vertical_margin = u32::MAX;
+    assert!(compose(&c).is_err());
+}
+
+#[test]
+fn vertical_margin_preferences_and_export_snapshots_persist_with_legacy_default() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("history.json");
+    let history = History {
+        vertical_margin: 400,
+        ..Default::default()
+    };
+    history.save(&path).unwrap();
+    assert_eq!(History::load(&path).unwrap().vertical_margin, 400);
+    let mut old = serde_json::to_value(&history).unwrap();
+    old["schema"] = serde_json::json!(7);
+    old.as_object_mut().unwrap().remove("vertical_margin");
+    fs::write(&path, serde_json::to_vec(&old).unwrap()).unwrap();
+    assert_eq!(History::load(&path).unwrap().vertical_margin, 200);
+    let mut c = composition(folder.path());
+    c.vertical_margin = 600;
+    let json = serde_json::to_value(&c).unwrap();
+    assert_eq!(
+        serde_json::from_value::<Composition>(json)
+            .unwrap()
+            .vertical_margin,
+        600
+    );
+    let mut json = serde_json::to_value(&c).unwrap();
+    json.as_object_mut().unwrap().remove("vertical_margin");
+    assert_eq!(
+        serde_json::from_value::<Composition>(json)
+            .unwrap()
+            .vertical_margin,
+        200
+    );
 }

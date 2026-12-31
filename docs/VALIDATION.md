@@ -5,38 +5,39 @@ Validated locally on the available Apple Silicon Mac using Rust 1.101.0. The Mac
 ## Automated results
 
 - Formatting and Clippy pass with warnings denied.
-- All 34 tests pass. This includes 29 engine and persistence tests and five egui interaction and layout tests.
+- All 37 tests pass. This includes 32 engine and persistence tests and five egui interaction and layout tests.
 - All six 3-up drag-and-drop directions preserve the selected photo and crop. 2-up swapping, selection limits, and transitions also pass.
 - Crop panning survives a stationary pointer and release.
 - Sidebar controls stay within their available width at an 1120 × 740 viewport and border widths 8, 12, 20, and 30 px.
 - Border tests cover every style at every integer width from 8 through 30, with white and colored frames. Flat white at 8 px preserves the existing appearance.
-- Geometry tests cover both layouts throughout their gap and 8–30 px border ranges. Exact gaps and symmetric margins hold. Two-up retains 1760 px height, 200 px top and bottom margins, and a 2:3 frame ratio (1173 px raster width) throughout every gap and border setting. Three-up tight spacing reduces photo width and height proportionally, then restores them when relaxed.
-- Reset tests verify active-layout gap, color, border and size defaults, persisted settings, and preservation of selected photos, crops and output folder.
+- Geometry tests cover both layouts throughout their gap and 8–30 px border ranges. Exact gaps and symmetric margins hold. Two-up defaults to 1760 px height and 200 px top and bottom margins. Every integer margin from 0 to 720 px preserves the 2:3 frame ratio, exact selected middle gap and symmetric margins. Three-up tight spacing reduces photo width and height proportionally, then restores them when relaxed.
+- Reset tests verify active-layout gap, 200 px top/bottom margin, color, border and size defaults, persisted settings, and preservation of selected photos, crops and output folder.
 - Migration tests upgrade the earlier 144 px and 240 px two-up defaults to 200 px and retain other custom gaps.
+- Margin tests verify persisted preferences, export snapshots, 200 px legacy defaults, exact exported edges and invalid-margin rejection.
 - Output-folder tests cover source-relative defaults, folder creation, input changes, persisted custom paths, resets, and blocked destinations.
 - Schema migrations preserve existing exports and configured output folders. Historical exports retain their original borders. Preferences upgrade the earlier flat 8 px default to Soft bevel at 12 px.
 - The real-photo evaluator passes all 12 supplied inputs and all 36 JPG exports across both layouts. Every JPG decodes to 3840 × 2160 and stays within its selected size ceiling.
 
-| Layout / style | Gap | Width | 1.5 MB limit | 4.5 MB limit | 10.5 MB limit |
-| --- | ---: | ---: | --- | --- | --- |
-| Three / Flat | 96 px | 8 px | 1.48 MB / Q80 | 3.94 MB / Q97 | 7.03 MB / Q100 |
-| Three / SoftBevel | 96 px | 12 px | 1.48 MB / Q79 | 4.39 MB / Q98 | 6.76 MB / Q100 |
-| Three / Raised | 96 px | 20 px | 1.47 MB / Q77 | 4.23 MB / Q97 | 7.38 MB / Q100 |
-| Three / Inset | 96 px | 30 px | 1.48 MB / Q69 | 4.16 MB / Q96 | 7.76 MB / Q100 |
-| Two / Flat | 32 px | 8 px | 1.46 MB / Q87 | 4.45 MB / Q99 | 5.42 MB / Q100 |
-| Two / SoftBevel | 200 px | 12 px | 1.49 MB / Q85 | 4.29 MB / Q99 | 5.05 MB / Q100 |
-| Two / Raised | 256 px | 20 px | 1.48 MB / Q90 | 3.77 MB / Q99 | 4.61 MB / Q100 |
-| Two / Inset | 384 px | 30 px | 1.44 MB / Q91 | 4.23 MB / Q100 | 4.23 MB / Q100 |
-| Three / Flat | 32 px | 30 px | 1.46 MB / Q79 | 3.97 MB / Q97 | 7.04 MB / Q100 |
-| Three / SoftBevel | 96 px | 30 px | 1.47 MB / Q78 | 4.41 MB / Q98 | 6.77 MB / Q100 |
-| Three / Raised | 160 px | 30 px | 1.49 MB / Q78 | 4.13 MB / Q97 | 7.19 MB / Q100 |
-| Three / Inset | 192 px | 30 px | 1.47 MB / Q72 | 4.37 MB / Q97 | 7.31 MB / Q100 |
+| Layout / style | Gap | Top/bottom margin | Border | 1.5 MB limit | 4.5 MB limit | 10.5 MB limit |
+| --- | ---: | ---: | ---: | --- | --- | --- |
+| Three / Flat | 96 px | auto | 8 px | 1.48 MB / Q80 | 3.94 MB / Q97 | 7.03 MB / Q100 |
+| Three / SoftBevel | 96 px | auto | 12 px | 1.48 MB / Q79 | 4.39 MB / Q98 | 6.76 MB / Q100 |
+| Three / Raised | 96 px | auto | 20 px | 1.47 MB / Q77 | 4.23 MB / Q97 | 7.38 MB / Q100 |
+| Three / Inset | 96 px | auto | 30 px | 1.48 MB / Q69 | 4.16 MB / Q96 | 7.76 MB / Q100 |
+| Two / Flat | 32 px | 0 px | 8 px | 1.48 MB / Q79 | 4.25 MB / Q97 | 7.58 MB / Q100 |
+| Two / SoftBevel | 200 px | 200 px | 12 px | 1.49 MB / Q85 | 4.29 MB / Q99 | 5.05 MB / Q100 |
+| Two / Raised | 256 px | 400 px | 20 px | 1.37 MB / Q95 | 2.97 MB / Q100 | 2.97 MB / Q100 |
+| Two / Inset | 384 px | 720 px | 30 px | 0.98 MB / Q100 | 0.98 MB / Q100 | 0.98 MB / Q100 |
+| Three / Flat | 32 px | auto | 30 px | 1.46 MB / Q79 | 3.97 MB / Q97 | 7.04 MB / Q100 |
+| Three / SoftBevel | 96 px | auto | 30 px | 1.47 MB / Q78 | 4.41 MB / Q98 | 6.77 MB / Q100 |
+| Three / Raised | 160 px | auto | 30 px | 1.49 MB / Q78 | 4.13 MB / Q97 | 7.19 MB / Q100 |
+| Three / Inset | 192 px | auto | 30 px | 1.47 MB / Q72 | 4.37 MB / Q97 | 7.31 MB / Q100 |
 
-Quality is an encoder parameter rather than a perceptual score. Full JPGs and the machine-readable report are in the ignored `output/eval-two-up-200/` folder. The reference-template check verifies the supplied reference independently. Current output geometry uses the later requested centered layout.
+Quality is an encoder parameter rather than a perceptual score. Full JPGs and the machine-readable report are in the ignored `output/eval-vertical-margin/` folder. The reference-template check verifies the supplied reference independently. Current output geometry uses the later requested centered layout.
 
 ## Visual and native Mac checks
 
-The packaged Mac app was exercised with the supplied photos and an isolated local data directory. Switching to 2-up sets the gap to 200 px and shows taller centered portrait frames. Changing the border from 12 to 30 px preserves the outer bounds and aspect ratio. Automated geometry checks verify the exact 200 px vertical margins. Reset controls is covered by the persisted-preference test and prior native button checks. New settings default to white Soft bevel at 12 px.
+The packaged Mac app was exercised with supplied photos and an isolated data directory. The top/bottom margin slider appears in 2-up and is absent in 3-up. Changing it from 200 to 400 px visibly shrinks both portraits proportionally while retaining the 200 px middle gap. Reset to defaults restores 200 px margins. The slider fits the sidebar and Generate remains visible below the scrolling settings. New settings default to white Soft bevel at 12 px.
 
 A contact sheet in `output/border-options-review.png` was inspected at widths 8, 10, and 12 px. Each style includes a scaled full frame and magnified upper-left and lower-right corner details. Highlights and shadows remain restrained, including at 8 px.
 

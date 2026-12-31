@@ -106,6 +106,7 @@ pub struct Studio {
     border_width: u32,
     layout_mode: LayoutMode,
     separation: u32,
+    vertical_margin: u32,
     sort_order: PhotoSort,
     sort_descending: bool,
     demo_pending: bool,
@@ -145,6 +146,7 @@ impl Studio {
         let border_width = history.border_width;
         let layout_mode = history.layout_mode;
         let separation = history.separation;
+        let vertical_margin = history.vertical_margin;
         let sort_order = history.sort_order;
         let sort_descending = history.sort_descending;
         let mut app = Self {
@@ -179,6 +181,7 @@ impl Studio {
             border_width,
             layout_mode,
             separation,
+            vertical_margin,
             sort_order,
             sort_descending,
             demo_pending: options.demo,
@@ -201,6 +204,7 @@ impl Studio {
         self.history.border_width = self.border_width;
         self.history.layout_mode = self.layout_mode;
         self.history.separation = self.separation;
+        self.history.vertical_margin = self.vertical_margin;
         self.history.sort_order = self.sort_order;
         self.history.sort_descending = self.sort_descending;
         if let Some(path) = &self.history_path
@@ -448,6 +452,7 @@ impl Studio {
 
     fn reset_controls(&mut self) {
         self.separation = self.layout_mode.default_gap();
+        self.vertical_margin = crate::layout::default_vertical_margin();
         self.background = Background::default();
         self.border_color = crate::layout::default_border_color();
         self.border_style = BorderStyle::SoftBevel;
@@ -478,6 +483,7 @@ impl Studio {
         let Some(composition) = self.selection.composition_for(
             self.layout_mode,
             self.separation,
+            self.vertical_margin,
             self.background,
             self.border_color,
             self.border_style,
@@ -877,7 +883,7 @@ impl Studio {
                 ui.add_space(10.0);
                 ui.label(RichText::new("Your moments. One beautifully\nbalanced frame.").size(12.0).color(MUTED));
                 ui.add_space(16.0);
-                if ui.add_enabled(!self.exporting, egui::Button::new("Reset to defaults")).on_hover_text("Reset gap, background, border color, style, width and output size limit").clicked() { self.reset_controls(); }
+                if ui.add_enabled(!self.exporting, egui::Button::new("Reset to defaults")).on_hover_text("Reset gap, top/bottom margin, background, border color, style, width and output size limit").clicked() { self.reset_controls(); }
                 ui.add_space(10.0);
                 eyebrow(ui, "LAYOUT");
                 let mut layout_mode = self.layout_mode;
@@ -893,6 +899,18 @@ impl Studio {
                 });
                 ui.label(RichText::new("Space between portrait frames").size(10.0).color(MUTED));
                 if previous_gap != self.separation { self.persist(); }
+                if self.layout_mode == LayoutMode::Two {
+                    ui.add_space(10.0);
+                    let previous_margin = self.vertical_margin;
+                    ui.label(RichText::new("Top / bottom margin").size(11.0).color(MUTED));
+                    ui.scope(|ui| {
+                        ui.spacing_mut().slider_width = (ui.available_width() - 130.0).clamp(60.0, 110.0);
+                        ui.add(egui::Slider::new(&mut self.vertical_margin, 0..=crate::layout::MAX_VERTICAL_MARGIN).text("Margin").suffix(" px").step_by(2.0));
+                    });
+                    ui.label(RichText::new("Resizes both portraits proportionally").size(10.0).color(MUTED));
+                    if previous_margin != self.vertical_margin { self.persist(); }
+                }
+
                 ui.add_space(16.0);
                 info_row(ui, "RESOLUTION", "3840 × 2160");
                 info_row(ui, "FORMAT", "JPG · 4:4:4 color");
@@ -1040,7 +1058,7 @@ impl Studio {
         let mut targets = [Rect::NOTHING; 3];
         for (i, pixel) in self
             .layout_mode
-            .frames_with_border(self.separation, self.border_width)
+            .frames_with_margin(self.separation, self.border_width, self.vertical_margin)
             .iter()
             .enumerate()
         {

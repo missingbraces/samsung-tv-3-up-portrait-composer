@@ -69,6 +69,8 @@ pub struct Composition {
     pub layout_mode: crate::layout::LayoutMode,
     #[serde(default = "crate::layout::default_separation")]
     pub separation: u32,
+    #[serde(default = "crate::layout::default_vertical_margin")]
+    pub vertical_margin: u32,
     pub background: Background,
     #[serde(default = "crate::layout::default_border_color")]
     pub border_color: [u8; 3],
@@ -135,6 +137,7 @@ impl Selection {
         self.composition_for(
             crate::layout::LayoutMode::Three,
             96,
+            crate::layout::default_vertical_margin(),
             background,
             border_color,
             border_style,
@@ -147,6 +150,7 @@ impl Selection {
         &self,
         layout_mode: crate::layout::LayoutMode,
         separation: u32,
+        vertical_margin: u32,
         background: Background,
         border_color: [u8; 3],
         border_style: crate::border::BorderStyle,
@@ -161,6 +165,7 @@ impl Selection {
             placements,
             layout_mode,
             separation,
+            vertical_margin,
             background,
             border_color,
             border_style,

@@ -56,6 +56,10 @@ pub fn compose(composition: &Composition) -> Result<RgbImage> {
         (32..=composition.layout_mode.max_gap()).contains(&composition.separation),
         "Separation is outside the layout range"
     );
+    anyhow::ensure!(
+        composition.vertical_margin <= crate::layout::MAX_VERTICAL_MARGIN,
+        "Top/bottom margin must be between 0 and 720 pixels"
+    );
     for i in 0..count {
         for j in i + 1..count {
             anyhow::ensure!(
@@ -65,11 +69,16 @@ pub fn compose(composition: &Composition) -> Result<RgbImage> {
         }
     }
     let mut output = RgbImage::from_pixel(WIDTH, HEIGHT, Rgb(composition.background.rgb()));
-    for (placement, frame) in composition.placements.iter().zip(
+    for (placement, frame) in
         composition
-            .layout_mode
-            .frames_with_border(composition.separation, composition.border_width),
-    ) {
+            .placements
+            .iter()
+            .zip(composition.layout_mode.frames_with_margin(
+                composition.separation,
+                composition.border_width,
+                composition.vertical_margin,
+            ))
+    {
         placement.file.verify()?;
         let source = load_portrait(&placement.file.path)?;
         placement.file.verify()?;

@@ -80,9 +80,11 @@ fn template_check(path: &Path) -> Result<serde_json::Value> {
 
 fn geometry_check(image: &RgbImage, composition: &Composition) -> Result<()> {
     anyhow::ensure!(image.dimensions() == (WIDTH, HEIGHT), "Wrong dimensions");
-    let frames = composition
-        .layout_mode
-        .frames_with_border(composition.separation, composition.border_width);
+    let frames = composition.layout_mode.frames_with_margin(
+        composition.separation,
+        composition.border_width,
+        composition.vertical_margin,
+    );
     for (x, y) in [(0, 0), (WIDTH - 1, HEIGHT - 1)] {
         anyhow::ensure!(
             image.get_pixel(x, y).0 == composition.background.rgb(),
@@ -97,10 +99,14 @@ fn geometry_check(image: &RgbImage, composition: &Composition) -> Result<()> {
         );
     }
     for frame in frames {
-        for (x, y) in [
-            (frame.x + frame.width / 2, frame.y - 1),
-            (frame.x + frame.width / 2, frame.y + frame.height),
-        ] {
+        for y in [
+            frame.y.checked_sub(1),
+            (frame.y + frame.height < HEIGHT).then_some(frame.y + frame.height),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            let x = frame.x + frame.width / 2;
             anyhow::ensure!(
                 image.get_pixel(x, y).0 == composition.background.rgb(),
                 "Background touches frame at {x},{y}"
@@ -195,6 +201,11 @@ fn run() -> Result<()> {
             } else {
                 96
             },
+            vertical_margin: if layout_mode == LayoutMode::Two {
+                [0, 200, 400, 720][fixture_group]
+            } else {
+                200
+            },
             background: if fixture_group == 3 {
                 Background::Black
             } else {
@@ -231,7 +242,7 @@ fn run() -> Result<()> {
             );
             let path = output.join(format!("group-{}-limit-{max_mb:.1}mb.jpg", group + 1));
             write_new(&path, &bytes)?;
-            let result = json!({"group": group + 1, "max_mb": max_mb, "actual_bytes": bytes.len(), "quality": quality, "render_ms": render_ms, "encode_ms": encoding.elapsed().as_millis(), "layout": composition.layout_mode, "separation": composition.separation, "border_style": composition.border_style, "border_width": composition.border_width, "geometry_passed": true, "decode_passed": true, "size_passed": true, "file": path});
+            let result = json!({"group": group + 1, "max_mb": max_mb, "actual_bytes": bytes.len(), "quality": quality, "render_ms": render_ms, "encode_ms": encoding.elapsed().as_millis(), "layout": composition.layout_mode, "separation": composition.separation, "vertical_margin": composition.vertical_margin, "border_style": composition.border_style, "border_width": composition.border_width, "geometry_passed": true, "decode_passed": true, "size_passed": true, "file": path});
             println!("{}", result);
             results.push(result);
         }

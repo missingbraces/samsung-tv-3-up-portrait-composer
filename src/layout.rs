@@ -4,6 +4,10 @@ use serde::{Deserialize, Serialize};
 pub const WIDTH: u32 = 3840;
 pub const HEIGHT: u32 = 2160;
 pub const BORDER: u32 = 8;
+pub const MAX_VERTICAL_MARGIN: u32 = 720;
+pub const fn default_vertical_margin() -> u32 {
+    200
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PixelRect {
@@ -104,6 +108,31 @@ impl LayoutMode {
             Self::Three => 192,
         }
     }
+    /// Shared adjustable 2-up geometry. The margin applies equally above and below.
+    pub fn frames_with_margin(
+        self,
+        separation: u32,
+        border_width: u32,
+        vertical_margin: u32,
+    ) -> Vec<PixelRect> {
+        if self != Self::Two {
+            return self.frames_with_border(separation, border_width);
+        }
+        let margin = vertical_margin.min(MAX_VERTICAL_MARGIN);
+        let gap = separation.clamp(32, self.max_gap());
+        let height = HEIGHT - margin * 2;
+        let width = (height * 2 + 1) / 3;
+        let left = (WIDTH - width * 2 - gap) / 2;
+        (0..2)
+            .map(|i| PixelRect {
+                x: left + i * (width + gap),
+                y: margin,
+                width,
+                height,
+            })
+            .collect()
+    }
+
     /// Preserve legacy geometry through 12px. Larger borders grow around the
     /// default photo area, with proportional photo reduction when space is tight.
     pub fn frames_with_border(self, separation: u32, border_width: u32) -> Vec<PixelRect> {
@@ -132,13 +161,16 @@ impl LayoutMode {
             .collect()
     }
     pub fn frames(self, separation: u32) -> Vec<PixelRect> {
+        if self == Self::Two {
+            return self.frames_with_margin(
+                separation,
+                crate::border::default_width(),
+                default_vertical_margin(),
+            );
+        }
         let gap = separation.clamp(32, self.max_gap());
         let count = self.count() as u32;
-        let (width, height) = match self {
-            // 200px top/bottom margins. Round the 2:3 width to the nearest pixel.
-            Self::Two => ((HEIGHT - 400) * 2 / 3, HEIGHT - 400),
-            Self::Three => (1152, 1728),
-        };
+        let (width, height) = (1152, 1728);
         let left = (WIDTH - count * width - (count - 1) * gap) / 2;
         (0..count)
             .map(|i| PixelRect {
