@@ -68,7 +68,7 @@ fn corrupt_future_and_invalid_defaults_are_rejected_without_changing_file() {
 #[test]
 fn built_in_two_up_defaults_match_the_requested_preset() {
     let defaults = LayoutSettings::factory(LayoutMode::Two);
-    assert_eq!(defaults.separation, 300);
+    assert_eq!(defaults.separation, 240);
     assert_eq!(defaults.vertical_margin, 120);
     assert_eq!(defaults.border_width, 30);
     assert_eq!(

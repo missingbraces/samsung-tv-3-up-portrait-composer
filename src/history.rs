@@ -13,7 +13,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-pub const SCHEMA: u32 = 9;
+pub const SCHEMA: u32 = 10;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Addition {
@@ -109,7 +109,7 @@ impl History {
         }
         if history.schema < 9 && history.layout_mode == crate::layout::LayoutMode::Two {
             if history.separation == 200 {
-                history.separation = 300;
+                history.separation = history.layout_mode.default_gap();
             }
             if history.vertical_margin == 200 {
                 history.vertical_margin = 120;
@@ -119,6 +119,12 @@ impl History {
             {
                 history.border_width = 30;
             }
+        }
+        if history.schema < 10
+            && history.layout_mode == crate::layout::LayoutMode::Two
+            && history.separation == 300
+        {
+            history.separation = 240;
         }
         history.separation = history.separation.clamp(32, history.layout_mode.max_gap());
         history.vertical_margin = history

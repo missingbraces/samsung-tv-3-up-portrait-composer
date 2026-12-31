@@ -172,7 +172,7 @@ fn two_up_switching_keeps_crops_and_limits_selection_and_reordering() {
     let third = app.selection.slots[2].clone().unwrap();
     app.selection.active = 2;
     app.set_layout(LayoutMode::Two);
-    assert_eq!(app.separation, 300);
+    assert_eq!(app.separation, 240);
     assert_eq!(app.selection.count(), 2);
     assert!(app.selection.slots[2].is_none());
     assert_eq!(app.selection.active, 1);

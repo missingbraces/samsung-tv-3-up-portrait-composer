@@ -195,7 +195,7 @@ fn run() -> Result<()> {
                 .collect(),
             layout_mode,
             separation: if layout_mode == LayoutMode::Two {
-                [32, 300, 256, 384][fixture_group]
+                [32, 240, 256, 384][fixture_group]
             } else if group >= 8 {
                 [32, 96, 160, 192][fixture_group]
             } else {

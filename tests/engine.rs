@@ -715,7 +715,7 @@ fn old_two_up_defaults_migrate_to_200_but_custom_gaps_and_widths_persist() {
     };
     history.save(&path).unwrap();
     let loaded = History::load(&path).unwrap();
-    assert_eq!(loaded.separation, 300);
+    assert_eq!(loaded.separation, 240);
     assert_eq!(loaded.border_width, 30);
     history.separation = 256;
     history.save(&path).unwrap();
@@ -726,7 +726,7 @@ fn old_two_up_defaults_migrate_to_200_but_custom_gaps_and_widths_persist() {
 fn two_up_keeps_200_pixel_vertical_margins_and_two_to_three_frames_at_every_setting() {
     use triptych_studio::layout::LayoutMode;
     let mode = LayoutMode::Two;
-    assert_eq!(mode.default_gap(), 300);
+    assert_eq!(mode.default_gap(), 240);
     for gap in (32..=mode.max_gap()).step_by(2) {
         for border in 8..=30 {
             let frames = mode.frames_with_border(gap, border);
@@ -763,7 +763,7 @@ fn schema_six_two_up_default_updates_without_changing_custom_gaps() {
         ..Default::default()
     };
     history.save(&path).unwrap();
-    assert_eq!(History::load(&path).unwrap().separation, 300);
+    assert_eq!(History::load(&path).unwrap().separation, 240);
     history.separation = 256;
     history.save(&path).unwrap();
     assert_eq!(History::load(&path).unwrap().separation, 256);

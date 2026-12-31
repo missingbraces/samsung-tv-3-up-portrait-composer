@@ -98,7 +98,7 @@ impl LayoutMode {
     }
     pub const fn default_gap(self) -> u32 {
         match self {
-            Self::Two => 300,
+            Self::Two => 240,
             Self::Three => 96,
         }
     }

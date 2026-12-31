@@ -6,7 +6,7 @@
 | Mac or PC | Mac bundle and Windows executable packaging, CI native build matrix |
 | Select a folder | Native picker, nonrecursive JPG and JPEG listing |
 | Choose portraits | 2-up or 3-up, exactly two or three distinct revision-aware selections, EXIF-aware orientation |
-| Centered layout | 3840 × 2160, centered group. 2-up defaults to 1280 × 1920 frames, 120 px top and bottom margins, 300 px default gap and 490 px side margins. 3-up uses 1152 × 1728 frames at the default border, 216 px top and bottom margins, 96 px default gaps and side margins |
+| Centered layout | 3840 × 2160, centered group. 2-up defaults to 1280 × 1920 frames, 120 px top and bottom margins, 240 px default gap and 520 px side margins. 3-up uses 1152 × 1728 frames at the default border, 216 px top and bottom margins, 96 px default gaps and side margins |
 | Separation slider | 32–192 px for 3-up, 32–384 px for 2-up. Equal exact gaps, matching preview and export. 2-up preserves 2:3 frame bounds at every border width. In 3-up, borders above 12 px expand frames and proportionally reduce photo width and height when space is tight. Layout and gap persist |
 | 2-up vertical margin | Equal top/bottom margin slider, 0–720 px, 120 px built-in default. Resizes both portraits proportionally while preserving the selected middle gap. Persist in settings and export snapshots |
 | Border styles | Soft bevel default, Flat, Raised and Inset options, 30 px built-in width for 2-up, 12 px for 3-up, 8–30 px adjustment, consistent preview and JPG shading |
