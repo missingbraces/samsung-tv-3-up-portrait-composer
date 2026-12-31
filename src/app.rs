@@ -446,6 +446,18 @@ impl Studio {
         self.persist();
     }
 
+    fn reset_controls(&mut self) {
+        self.separation = self.layout_mode.default_gap();
+        self.background = Background::default();
+        self.border_color = crate::layout::default_border_color();
+        self.border_style = BorderStyle::SoftBevel;
+        self.border_width = crate::border::default_width();
+        self.max_mb = crate::model::DEFAULT_MB;
+        self.dragging = None;
+        self.crop_start = None;
+        self.persist();
+    }
+
     fn pick_output_folder(&mut self) {
         let initial = self
             .history
@@ -865,6 +877,8 @@ impl Studio {
                 ui.add_space(10.0);
                 ui.label(RichText::new("Your moments. One beautifully\nbalanced frame.").size(12.0).color(MUTED));
                 ui.add_space(16.0);
+                if ui.add_enabled(!self.exporting, egui::Button::new("Reset to defaults")).on_hover_text("Reset gap, background, border color, style, width and output size limit").clicked() { self.reset_controls(); }
+                ui.add_space(10.0);
                 eyebrow(ui, "LAYOUT");
                 let mut layout_mode = self.layout_mode;
                 ui.horizontal(|ui| {
@@ -1024,7 +1038,12 @@ impl Studio {
         );
         let scale = canvas.width() / WIDTH as f32;
         let mut targets = [Rect::NOTHING; 3];
-        for (i, pixel) in self.layout_mode.frames(self.separation).iter().enumerate() {
+        for (i, pixel) in self
+            .layout_mode
+            .frames_with_border(self.separation, self.border_width)
+            .iter()
+            .enumerate()
+        {
             let outer = Rect::from_min_size(
                 canvas.min + vec2(pixel.x as f32, pixel.y as f32) * scale,
                 vec2(pixel.width as f32, pixel.height as f32) * scale,

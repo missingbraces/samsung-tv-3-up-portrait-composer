@@ -80,8 +80,10 @@ fn template_check(path: &Path) -> Result<serde_json::Value> {
 
 fn geometry_check(image: &RgbImage, composition: &Composition) -> Result<()> {
     anyhow::ensure!(image.dimensions() == (WIDTH, HEIGHT), "Wrong dimensions");
-    let frames = composition.layout_mode.frames(composition.separation);
-    for (x, y) in [(0, 0), (WIDTH - 1, HEIGHT - 1), (100, 215), (100, 1944)] {
+    let frames = composition
+        .layout_mode
+        .frames_with_border(composition.separation, composition.border_width);
+    for (x, y) in [(0, 0), (WIDTH - 1, HEIGHT - 1)] {
         anyhow::ensure!(
             image.get_pixel(x, y).0 == composition.background.rgb(),
             "Background mismatch at {x},{y}"
@@ -95,6 +97,15 @@ fn geometry_check(image: &RgbImage, composition: &Composition) -> Result<()> {
         );
     }
     for frame in frames {
+        for (x, y) in [
+            (frame.x + frame.width / 2, frame.y - 1),
+            (frame.x + frame.width / 2, frame.y + frame.height),
+        ] {
+            anyhow::ensure!(
+                image.get_pixel(x, y).0 == composition.background.rgb(),
+                "Background touches frame at {x},{y}"
+            );
+        }
         for depth in 0..composition.border_width {
             let [top, left, bottom, right] = composition.border_style.ring_colors(
                 composition.border_color,
@@ -154,9 +165,9 @@ fn run() -> Result<()> {
         stamps.push(FileStamp::read(&path)?);
     }
     let mut results = vec![];
-    for group in 0..8 {
+    for group in 0..12 {
         let fixture_group = group % 4;
-        let layout_mode = if group < 4 {
+        let layout_mode = if !(4..8).contains(&group) {
             LayoutMode::Three
         } else {
             LayoutMode::Two
@@ -178,7 +189,9 @@ fn run() -> Result<()> {
                 .collect(),
             layout_mode,
             separation: if layout_mode == LayoutMode::Two {
-                [32, 144, 256, 384][fixture_group]
+                [32, 240, 256, 384][fixture_group]
+            } else if group >= 8 {
+                [32, 96, 160, 192][fixture_group]
             } else {
                 96
             },
@@ -188,7 +201,11 @@ fn run() -> Result<()> {
                 Background::Template
             },
             border_style: triptych_studio::border::BorderStyle::ALL[fixture_group],
-            border_width: [8, 12, 10, 12][fixture_group],
+            border_width: if group >= 8 {
+                30
+            } else {
+                [8, 12, 20, 30][fixture_group]
+            },
             border_color: if fixture_group == 3 {
                 [220, 190, 130]
             } else {
@@ -224,7 +241,7 @@ fn run() -> Result<()> {
     let report_path = output.join("report.json");
     fs::write(&report_path, serde_json::to_vec_pretty(&report)?)?;
     println!(
-        "PASS: 12 inputs, 24 exports. Report: {}",
+        "PASS: 12 inputs, 36 exports. Report: {}",
         report_path.display()
     );
     Ok(())

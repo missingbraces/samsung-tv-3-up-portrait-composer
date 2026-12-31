@@ -94,7 +94,7 @@ impl LayoutMode {
     }
     pub const fn default_gap(self) -> u32 {
         match self {
-            Self::Two => 144,
+            Self::Two => 240,
             Self::Three => 96,
         }
     }
@@ -103,6 +103,30 @@ impl LayoutMode {
             Self::Two => 384,
             Self::Three => 192,
         }
+    }
+    /// Preserve legacy geometry through 12px. Larger borders grow around the
+    /// default photo area, with proportional photo reduction when space is tight.
+    pub fn frames_with_border(self, separation: u32, border_width: u32) -> Vec<PixelRect> {
+        if border_width <= crate::border::default_width() {
+            return self.frames(separation);
+        }
+        let border = border_width.min(crate::border::MAX_WIDTH);
+        let gap = separation.clamp(32, self.max_gap());
+        let count = self.count() as u32;
+        let max_width = (WIDTH - (count - 1) * gap) / count;
+        let photo_width = 1128.min(max_width - border * 2) / 2 * 2;
+        let photo_height = (photo_width * 1704 / 1128) / 2 * 2;
+        let width = photo_width + border * 2;
+        let height = photo_height + border * 2;
+        let left = (WIDTH - count * width - (count - 1) * gap) / 2;
+        (0..count)
+            .map(|i| PixelRect {
+                x: left + i * (width + gap),
+                y: (HEIGHT - height) / 2,
+                width,
+                height,
+            })
+            .collect()
     }
     pub fn frames(self, separation: u32) -> Vec<PixelRect> {
         let gap = separation.clamp(32, self.max_gap());

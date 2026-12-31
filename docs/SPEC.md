@@ -6,9 +6,10 @@
 | Mac or PC | Mac bundle and Windows executable packaging, CI native build matrix |
 | Select a folder | Native picker, nonrecursive JPG and JPEG listing |
 | Choose portraits | 2-up or 3-up, exactly two or three distinct revision-aware selections, EXIF-aware orientation |
-| Centered layout | 3840 × 2160, identical 1152 × 1728 frames, centered group, 216 px top and bottom margins. 3-up default gaps and margins 96 px. 2-up default gap 144 px and side margins 696 px |
-| Separation slider | 32–192 px for 3-up, 32–384 px for 2-up. Equal gaps, fixed frame size, matching preview and export. Layout and gap persist |
-| Border styles | Soft bevel default, Flat, Raised and Inset options, 12 px default width, 8–12 px adjustment, consistent preview and JPG shading |
+| Centered layout | 3840 × 2160, identical 1152 × 1728 frames at the default border, centered group, 216 px top and bottom margins. 3-up default gaps and margins 96 px. 2-up default gap 240 px and side margins 648 px |
+| Separation slider | 32–192 px for 3-up, 32–384 px for 2-up. Equal exact gaps, matching preview and export. Borders above 12 px expand frames and proportionally reduce photo width and height when space is tight. Layout and gap persist |
+| Border styles | Soft bevel default, Flat, Raised and Inset options, 12 px default width, 8–30 px adjustment, consistent preview and JPG shading |
+| Reset controls | Reset active-layout gap, colors, Soft bevel at 12 px, and 4.5 MB limit. Preserve photos, crops, layout, output folder and history |
 | Custom colors | Background and border color pickers, charcoal and white defaults, persisted settings |
 | Library sorting | Filename, filesystem creation date, modification date, both directions, missing creation dates last |
 | Black background | Pure-black alternative in export controls |

@@ -19,7 +19,7 @@ Shortcuts: Command+O on Mac or Ctrl+O on Windows opens a folder. Command+Enter o
 
 ## Border styles
 
-Choose **Flat**, **Soft bevel**, **Raised**, or **Inset** in the export settings. The default is white **Soft bevel** at **12 px**. A width slider supports **8–12 px**. Embossed styles use restrained highlights and shadows from the upper left. They keep the same outer frame bounds and also work with custom border colors. Style and width are remembered.
+Choose **Flat**, **Soft bevel**, **Raised**, or **Inset** in the export settings. The default is white **Soft bevel** at **12 px**. A width slider supports **8–30 px**. Embossed styles use restrained highlights and shadows from the upper left. They also work with custom border colors. Widths through 12 px retain the existing frame bounds. Thicker borders expand around the photo. If the frames would exceed the space available after reserving the selected gaps, photo width and height shrink together. Both layouts stay centered and the chosen gap remains exact. Reducing the border or gap restores the available photo height automatically. Style and width are remembered.
 
 The preview and JPG renderer share the same shading rules. To inspect all styles at 8, 10, and 12 px with magnified corner details:
 
@@ -39,9 +39,9 @@ The Save dialog starts in the configured folder and lets you confirm the filenam
 
 ## Layout and JPEG sizing
 
-The output measures 3840 × 2160. Both layouts use identical 1152 × 1728 frames, centered horizontally and vertically. Top and bottom margins are 216 pixels. The **Gap** slider changes the space between frames while preserving portrait size and centering. 3-up defaults to 96 px, adjustable from 32 to 192 px. 2-up defaults to a slightly wider 144 px, adjustable from 32 to 384 px. At the 2-up default, side margins are 696 px. Borders default to Soft bevel at 12 px and can be adjusted from 8 to 12 px.
+The output measures 3840 × 2160. At the default 12 px border, both layouts use identical 1152 × 1728 frames, centered horizontally and vertically. Top and bottom margins are 216 pixels. The **Gap** slider changes the space between frames while preserving centering. With borders over 12 px, photo size adjusts when space is tight. 3-up defaults to 96 px, adjustable from 32 to 192 px. 2-up defaults to a wider 240 px, adjustable from 32 to 384 px. At the 2-up default, side margins are 648 px. Borders default to Soft bevel at 12 px and can be adjusted from 8 to 30 px.
 
-Switching layouts resets the gap to that layout's default. Switching to 2-up keeps the first two selected photos and their crops. Returning to 3-up leaves the third slot empty. The active layout and gap are remembered between sessions.
+Switching layouts resets the gap to that layout's default. Switching to 2-up keeps the first two selected photos and their crops. Returning to 3-up leaves the third slot empty. The active layout and gap are remembered between sessions. **Reset to defaults** restores the current layout’s gap (240 px for 2-up or 96 px for 3-up), charcoal background, white Soft bevel border at 12 px, and 4.5 MB limit. Selected photos, crops, layout choice, history, and output folder are preserved.
 
 The default 3-up frame positions are:
 

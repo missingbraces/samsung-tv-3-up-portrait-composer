@@ -460,7 +460,7 @@ fn thin_embossed_borders_keep_geometry_and_subtle_shading_at_every_supported_wid
         width: 100,
         height: 150,
     };
-    for width in 8..=12 {
+    for width in 8..=30 {
         for style in BorderStyle::ALL {
             for base in [[255; 3], [210, 180, 120], [40, 60, 80]] {
                 let sentinel = [13, 17, 21];
@@ -535,7 +535,7 @@ fn raised_border_export_uses_selected_width_and_rejects_unsupported_sizes() {
     assert!(image.get_pixel(96 + 12, 1000)[0] > 200);
     assert!(image.get_pixel(96 + 12, 1000)[1] < 50);
     assert_eq!(image.get_pixel(95, 1000).0, [51; 3]);
-    for invalid in [0, 7, 13, u32::MAX] {
+    for invalid in [0, 7, 31, u32::MAX] {
         composition.border_width = invalid;
         assert!(compose(&composition).is_err());
     }
@@ -617,4 +617,96 @@ fn new_defaults_and_layout_settings_persist_without_changing_historical_exports(
     assert_eq!(restored.border_style, BorderStyle::Flat);
     assert_eq!(restored.border_width, 8);
     assert_eq!(restored.placements.len(), 3);
+}
+
+#[test]
+fn wide_borders_fit_both_layouts_without_overlap_and_recover_photo_height() {
+    use triptych_studio::layout::LayoutMode;
+    for mode in [LayoutMode::Two, LayoutMode::Three] {
+        for gap in (32..=mode.max_gap()).step_by(2) {
+            for border in 8..=30 {
+                let frames = mode.frames_with_border(gap, border);
+                assert_eq!(
+                    frames[0].x,
+                    WIDTH - frames.last().unwrap().x - frames[0].width
+                );
+                for frame in &frames {
+                    let photo = frame.inset(border);
+                    assert!(photo.width > 0 && photo.height > 0);
+                    assert_eq!(frame.y * 2 + frame.height, HEIGHT);
+                    assert!(frame.x + frame.width <= WIDTH);
+                    assert!(frame.y + frame.height <= HEIGHT);
+                }
+                for pair in frames.windows(2) {
+                    assert_eq!(pair[1].x - pair[0].x - pair[0].width, gap);
+                }
+                if border <= 12 {
+                    assert_eq!(frames, mode.frames(gap));
+                }
+            }
+        }
+    }
+    let mode = LayoutMode::Three;
+    let tight = mode.frames_with_border(192, 30)[0].inset(30);
+    let roomy = mode.frames_with_border(96, 30)[0].inset(30);
+    assert!(tight.height < roomy.height);
+    assert!(tight.width < roomy.width);
+    assert_eq!(roomy.height, 1704);
+    assert_eq!(roomy.width, 1128);
+    let restored = mode.frames_with_border(192, 12)[0].inset(12);
+    assert_eq!(restored.height, roomy.height);
+    assert_eq!(restored.width, roomy.width);
+}
+
+#[test]
+fn widest_border_exports_resized_photos_and_keeps_the_requested_gap_clear() {
+    use triptych_studio::layout::LayoutMode;
+    let folder = tempfile::tempdir().unwrap();
+    let mut c = composition(folder.path());
+    c.layout_mode = LayoutMode::Three;
+    c.separation = 192;
+    c.border_width = 30;
+    c.border_style = triptych_studio::border::BorderStyle::SoftBevel;
+    let rendered = compose(&c).unwrap();
+    let frames = c
+        .layout_mode
+        .frames_with_border(c.separation, c.border_width);
+    for (frame, placement) in frames.iter().zip(&c.placements) {
+        let photo = frame.inset(30);
+        let source = triptych_studio::photos::load_portrait(&placement.file.path).unwrap();
+        assert_eq!(
+            rendered.get_pixel(photo.x, photo.y),
+            source.get_pixel(50, 50)
+        );
+        assert_eq!(
+            rendered.get_pixel(frame.x + 29, photo.y + 100).0,
+            c.border_style.ring_colors(c.border_color, 29, 30)[1]
+        );
+    }
+    for pair in frames.windows(2) {
+        for x in pair[0].x + pair[0].width..pair[1].x {
+            assert_eq!(rendered.get_pixel(x, HEIGHT / 2).0, c.background.rgb());
+        }
+    }
+}
+
+#[test]
+fn old_two_up_default_migrates_to_240_but_custom_gaps_and_widths_persist() {
+    use triptych_studio::layout::LayoutMode;
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("history.json");
+    let mut history = History {
+        schema: 5,
+        layout_mode: LayoutMode::Two,
+        separation: 144,
+        border_width: 30,
+        ..Default::default()
+    };
+    history.save(&path).unwrap();
+    let loaded = History::load(&path).unwrap();
+    assert_eq!(loaded.separation, 240);
+    assert_eq!(loaded.border_width, 30);
+    history.separation = 256;
+    history.save(&path).unwrap();
+    assert_eq!(History::load(&path).unwrap().separation, 256);
 }

@@ -1,12 +1,12 @@
-//! Small, directional bevels designed for an 8 to 12 pixel border.
+//! Small, directional bevels designed for an 8 to 30 pixel border.
 use crate::layout::PixelRect;
 use image::{Rgb, RgbImage};
 use serde::{Deserialize, Serialize};
 
 pub const MIN_WIDTH: u32 = 8;
-pub const MAX_WIDTH: u32 = 12;
+pub const MAX_WIDTH: u32 = 30;
 pub const fn default_width() -> u32 {
-    MAX_WIDTH
+    12
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

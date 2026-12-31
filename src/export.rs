@@ -45,7 +45,7 @@ pub fn compose(composition: &Composition) -> Result<RgbImage> {
     budget_bytes(composition.max_mb)?;
     anyhow::ensure!(
         (crate::border::MIN_WIDTH..=crate::border::MAX_WIDTH).contains(&composition.border_width),
-        "Border width must be between 8 and 12 pixels"
+        "Border width must be between 8 and 30 pixels"
     );
     let count = composition.layout_mode.count();
     anyhow::ensure!(
@@ -65,11 +65,11 @@ pub fn compose(composition: &Composition) -> Result<RgbImage> {
         }
     }
     let mut output = RgbImage::from_pixel(WIDTH, HEIGHT, Rgb(composition.background.rgb()));
-    for (placement, frame) in composition
-        .placements
-        .iter()
-        .zip(composition.layout_mode.frames(composition.separation))
-    {
+    for (placement, frame) in composition.placements.iter().zip(
+        composition
+            .layout_mode
+            .frames_with_border(composition.separation, composition.border_width),
+    ) {
         placement.file.verify()?;
         let source = load_portrait(&placement.file.path)?;
         placement.file.verify()?;

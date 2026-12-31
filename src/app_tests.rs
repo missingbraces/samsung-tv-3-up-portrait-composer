@@ -135,7 +135,7 @@ fn canvas_drag_swaps_every_pair_of_positions_with_crop_intact() {
 #[test]
 fn export_controls_fit_the_sidebar_at_thin_border_widths() {
     let data = tempfile::tempdir().unwrap();
-    for width in [8, 10, 12] {
+    for width in [8, 12, 20, 30] {
         let ctx = egui::Context::default();
         let mut app = test_app(&ctx, data.path());
         app.set_layout(LayoutMode::Two);
@@ -171,7 +171,7 @@ fn two_up_switching_keeps_crops_and_limits_selection_and_reordering() {
     let third = app.selection.slots[2].clone().unwrap();
     app.selection.active = 2;
     app.set_layout(LayoutMode::Two);
-    assert_eq!(app.separation, 144);
+    assert_eq!(app.separation, 240);
     assert_eq!(app.selection.count(), 2);
     assert!(app.selection.slots[2].is_none());
     assert_eq!(app.selection.active, 1);
@@ -201,4 +201,41 @@ fn two_up_switching_keeps_crops_and_limits_selection_and_reordering() {
     assert_eq!(app.selection.count(), 2);
     assert_eq!(app.separation, 96);
     assert!(app.selection.slots[2].is_none());
+}
+
+#[test]
+fn reset_controls_restores_active_layout_defaults_and_preserves_the_work() {
+    let data = tempfile::tempdir().unwrap();
+    for mode in [LayoutMode::Two, LayoutMode::Three] {
+        let ctx = egui::Context::default();
+        let mut app = test_app(&ctx, data.path());
+        app.set_layout(mode);
+        let selected = app.selection.slots.clone();
+        app.separation = 32;
+        app.border_width = 30;
+        app.border_style = BorderStyle::Inset;
+        app.background = Background::Black;
+        app.border_color = [200, 100, 50];
+        app.max_mb = 10.5;
+        let custom = data.path().join("custom");
+        app.history.output_folder = Some(custom.clone());
+        app.reset_controls();
+        assert_eq!(app.layout_mode, mode);
+        assert_eq!(app.separation, mode.default_gap());
+        assert_eq!(app.border_width, 12);
+        assert_eq!(app.border_style, BorderStyle::SoftBevel);
+        assert_eq!(app.background, Background::Template);
+        assert_eq!(app.border_color, [255; 3]);
+        assert_eq!(app.max_mb, 4.5);
+        assert_eq!(app.history.output_folder, Some(custom));
+        for (before, after) in selected.iter().zip(&app.selection.slots) {
+            assert_eq!(
+                before.as_ref().map(|p| (&p.file, p.crop)),
+                after.as_ref().map(|p| (&p.file, p.crop))
+            );
+        }
+        let loaded = History::load(app.history_path.as_ref().unwrap()).unwrap();
+        assert_eq!(loaded.separation, mode.default_gap());
+        assert_eq!(loaded.border_width, 12);
+    }
 }

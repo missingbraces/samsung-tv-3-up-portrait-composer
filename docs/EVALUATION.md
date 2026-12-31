@@ -8,7 +8,7 @@ Gesture tests simulate real egui pointer frames. They check two-up layout transi
 
 Engine tests cover geometry, aspect ratio, EXIF rotation, corrupt files, folder filtering, crop bounds, reorder semantics, decimal size limits, JPEG quality search, revision-aware history, history corruption, schema mismatch, atomic no-clobber output, duplicate inputs, and failed export cleanup.
 
-The real-photo evaluator uses the 12 filenames provided with the original request. It renders eight groups at three size ceilings, covering both layouts. The fourth group includes a noncentered zoom crop and pure-black background and a custom border color. A template scan independently verifies frame edges. Every export must decode to 3840 × 2160 and stay within its size ceiling. Every border pixel must match its selected style shading before JPEG compression. Each layout exercises Flat at 8 px, Soft bevel at 12 px, Raised at 10 px, and Inset at 12 px. Two-up gaps cover 32, 144, 256, and 384 px. JPEG artifacts make exact postcompression border colors unsuitable as a gate.
+The real-photo evaluator uses the 12 filenames provided with the original request. It renders twelve groups at three size ceilings, covering both layouts and border fitting at maximum width. The fourth group includes a noncentered zoom crop and pure-black background and a custom border color. A template scan independently verifies frame edges. Every export must decode to 3840 × 2160 and stay within its size ceiling. Every border pixel must match its selected style shading before JPEG compression. Each layout exercises Flat at 8 px, Soft bevel at 12 px, Raised at 20 px, and Inset at 30 px. Two-up gaps cover 32, 240, 256, and 384 px. Four extra 3-up groups use 30 px borders with gaps of 32, 96, 160, and 192 px. JPEG artifacts make exact postcompression border colors unsuitable as a gate.
 
 Performance values are observations tied to machine, build profile, and workload. Compare release builds on the same machine. Investigate a repeatable slowdown above 20 percent over three runs before changing the accepted baseline. Do not hard-fail tests on a single timing sample.
 
@@ -19,11 +19,12 @@ Use a 2560 × 1440 monitor, plus a 1120 × 740 window for overflow checks. Check
 | Area | Acceptance |
 | --- | --- |
 | Library | Smooth scrolling, legible filenames, selection count, portrait filtering, clear generated styling |
-| Borders | Review all styles at 8, 10, and 12 px. Inspect whole frames plus magnified corners. Flat white 8 px must preserve the original appearance |
-| Canvas | Both layouts centered, gap slider preserves portrait sizes, correct borders and spacing, sharp previews, selection outline excluded from export |
+| Borders | Review all styles at 8, 12, 20, and 30 px. Inspect whole frames plus magnified corners. Flat white 8 px must preserve the original appearance |
+| Canvas | Both layouts centered, gap slider preserves exact separation and thick borders shrink photos proportionally when needed, correct borders and spacing, sharp previews, selection outline excluded from export |
 | Arrange | Drag to each destination, drop outside to cancel, arrow controls preserve crop |
 | Crop | Select all slots, pan to every edge, zoom 1× to 3×, reset without gaps or stretching |
 | Output folder | Default input/output, create on generate, switch input folders, persist a custom folder, reset, cancel picker, blocked folder error |
+| Reset | Restore current-layout gap, colors, Soft bevel at 12 px and 4.5 MB, while preserving selection, crops and output folder |
 | Generate | Native save dialog, cancel leaves state intact, repeated filename does not overwrite |
 | File size | Test 1.5, 4.5, 10.5 MB. Actual size is shown and never exceeds the limit |
 | History | Restart after export, generated photos stay dimmed, edited photos become available |
