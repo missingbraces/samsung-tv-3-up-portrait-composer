@@ -1,0 +1,365 @@
+#![allow(clippy::unwrap_used)]
+use image::{Rgb, RgbImage};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+use triptych_studio::{
+    catalog::{FileStamp, jpeg_files},
+    export::{compose, encode_to_budget, generate, write_new},
+    history::History,
+    layout::{Background, HEIGHT, WIDTH},
+    model::{Composition, Crop, Placement, Selection, budget_bytes},
+    photos::{load_oriented, load_portrait},
+};
+
+fn fixture(folder: &Path, name: &str, color: [u8; 3]) -> FileStamp {
+    let path = folder.join(name);
+    RgbImage::from_pixel(80, 120, Rgb(color))
+        .save(&path)
+        .unwrap();
+    FileStamp::read(&path).unwrap()
+}
+fn composition(folder: &Path) -> Composition {
+    let colors = [[220, 20, 20], [20, 220, 20], [20, 20, 220]];
+    Composition {
+        placements: std::array::from_fn(|i| Placement {
+            file: fixture(folder, &format!("photo-{i}.jpg"), colors[i]),
+            crop: Crop::default(),
+        }),
+        background: Background::Template,
+        border_color: [255; 3],
+        max_mb: 4.5,
+    }
+}
+
+#[test]
+fn centered_geometry_has_exact_edges_and_white_border() {
+    let folder = tempfile::tempdir().unwrap();
+    let result = compose(&composition(folder.path())).unwrap();
+    assert_eq!(result.dimensions(), (3840, 2160));
+    for point in [
+        (0, 0),
+        (95, 1080),
+        (1248, 1080),
+        (1343, 1080),
+        (2496, 1080),
+        (2591, 1080),
+        (3744, 1080),
+        (100, 215),
+        (100, 1944),
+        (3839, 2159),
+    ] {
+        assert_eq!(
+            result.get_pixel(point.0, point.1).0,
+            [51, 51, 51],
+            "background at {point:?}"
+        );
+    }
+    for x in [96, 1344, 2592] {
+        assert_eq!(result.get_pixel(x, 216).0, [255; 3]);
+        assert_eq!(result.get_pixel(x + 7, 1080).0, [255; 3]);
+        assert_eq!(result.get_pixel(x + 8, 223).0, [255; 3]);
+        assert_ne!(result.get_pixel(x + 8, 224).0, [255; 3]);
+        assert_ne!(result.get_pixel(x + 8, 1935).0, [255; 3]);
+        assert_eq!(result.get_pixel(x + 8, 1936).0, [255; 3]);
+        assert_eq!(result.get_pixel(x + 8, 1943).0, [255; 3]);
+    }
+    for x in [1240, 2488, 3736] {
+        assert_eq!(result.get_pixel(x, 1080).0, [255; 3]);
+    }
+    let white = result.pixels().filter(|p| p.0 == [255; 3]).count();
+    assert_eq!(white, 3 * (1152 * 1728 - 1136 * 1712));
+    assert!(result.get_pixel(600, 1000)[0] > 200);
+    assert!(result.get_pixel(1800, 1000)[1] > 200);
+    assert!(result.get_pixel(3000, 1000)[2] > 200);
+}
+
+#[test]
+fn crop_stays_inside_source_for_all_edges_and_zoom_values() {
+    for source in [[2000, 3000], [1000, 4000], [3999, 4000], [1, 2]] {
+        for zoom in [1.0, 1.5, 3.0, f32::NAN, f32::INFINITY, -3.0] {
+            for x in [-1.0, 0.0, 0.5, 1.0, 2.0, f32::NAN] {
+                let [left, top, w, h] = Crop { x, y: x, zoom }.source_rect(source, [1136, 1713]);
+                assert!(left >= 0.0 && top >= 0.0 && w > 0.0 && h > 0.0);
+                assert!(left + w <= source[0] as f32 + 0.01);
+                assert!(top + h <= source[1] as f32 + 0.01);
+                assert!((w / h - 1136.0 / 1713.0).abs() < 0.0001);
+            }
+        }
+    }
+}
+
+#[test]
+fn reorder_carries_the_crop_and_preserves_unique_files() {
+    let folder = tempfile::tempdir().unwrap();
+    let composition = composition(folder.path());
+    let mut selection = Selection::default();
+    for p in &composition.placements {
+        assert!(selection.toggle(&p.file));
+    }
+    selection.slots[0].as_mut().unwrap().crop.zoom = 2.0;
+    selection.swap(0, 2);
+    assert_eq!(selection.slots[2].as_ref().unwrap().crop.zoom, 2.0);
+    assert_eq!(selection.position(&composition.placements[0].file), Some(2));
+    assert!(!selection.toggle(&composition.placements[0].file));
+    assert_eq!(selection.count(), 2);
+    assert!(
+        selection
+            .composition(Background::Black, [255; 3], 4.5)
+            .is_none()
+    );
+}
+
+#[test]
+fn exif_rotation_is_applied_before_portrait_validation() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("rotated.jpg");
+    let mut jpeg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new(&mut jpeg)
+        .encode_image(&RgbImage::from_pixel(40, 20, Rgb([100, 80, 60])))
+        .unwrap();
+    // APP1 containing a minimal little-endian TIFF with orientation = 6 (90 degrees).
+    let exif: Vec<u8> = vec![
+        b'E', b'x', b'i', b'f', 0, 0, b'I', b'I', 42, 0, 8, 0, 0, 0, 1, 0, 0x12, 1, 3, 0, 1, 0, 0,
+        0, 6, 0, 0, 0, 0, 0, 0, 0,
+    ];
+    let mut oriented = vec![0xff, 0xd8, 0xff, 0xe1];
+    oriented.extend_from_slice(&((exif.len() + 2) as u16).to_be_bytes());
+    oriented.extend(exif);
+    oriented.extend_from_slice(&jpeg[2..]);
+    fs::write(&path, oriented).unwrap();
+    assert_eq!(load_portrait(&path).unwrap().dimensions(), (20, 40));
+    fs::write(&path, jpeg).unwrap();
+    assert!(load_portrait(&path).is_err());
+}
+
+#[test]
+fn history_round_trips_and_revisions_become_available_again() {
+    let folder = tempfile::tempdir().unwrap();
+    let composition = composition(folder.path());
+    let stamp = composition.placements[0].file.clone();
+    let mut history = History::default();
+    history.added(&stamp);
+    history.added(&stamp);
+    assert!(history.was_added(&stamp));
+    assert!(!history.generated(&stamp));
+    let summary = triptych_studio::export::ExportSummary {
+        path: PathBuf::from("output.jpg"),
+        bytes: 12345,
+        quality: 95,
+        max_mb: 4.5,
+        elapsed_ms: 200,
+    };
+    history.record(composition, summary);
+    let path = folder.path().join("data/history.json");
+    history.save(&path).unwrap();
+    let restored = History::load(&path).unwrap();
+    assert_eq!(restored.additions[0].count, 2);
+    assert!(restored.generated(&stamp));
+    // Different length guarantees a different revision even on coarse filesystems.
+    fs::write(&stamp.path, b"edited").unwrap();
+    let changed = FileStamp::read(&stamp.path).unwrap();
+    assert!(!restored.generated(&changed));
+    assert!(stamp.verify().is_err());
+    assert!(History::load(&path).unwrap().generated(&stamp));
+}
+
+#[test]
+fn corrupt_or_future_history_is_preserved() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("history.json");
+    for content in ["broken", "{\"schema\":999}"] {
+        fs::write(&path, content).unwrap();
+        assert!(History::load(&path).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), content);
+    }
+}
+
+#[test]
+fn catalog_accepts_case_and_unicode_but_ignores_directories_and_other_formats() {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("東京.JPG"), b"jpg").unwrap();
+    fs::write(folder.path().join("b.JpEg"), b"jpeg").unwrap();
+    fs::write(folder.path().join("c.png"), b"png").unwrap();
+    fs::create_dir(folder.path().join("nested.jpg")).unwrap();
+    assert_eq!(jpeg_files(folder.path()).unwrap().len(), 2);
+    assert!(load_oriented(&folder.path().join("東京.JPG")).is_err());
+}
+
+#[test]
+fn atomic_output_never_overwrites_an_existing_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("output.jpg");
+    write_new(&path, b"first").unwrap();
+    assert!(write_new(&path, b"second").is_err());
+    assert_eq!(fs::read(&path).unwrap(), b"first");
+}
+
+#[test]
+fn rejects_duplicates_missing_and_revised_inputs_without_partial_output() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut composition = composition(folder.path());
+    let path = folder.path().join("output.jpg");
+    composition.placements[1] = composition.placements[0].clone();
+    assert!(generate(&composition, &path).is_err());
+    assert!(!path.exists());
+    fs::remove_file(&composition.placements[0].file.path).unwrap();
+    assert!(generate(&composition, &path).is_err());
+    assert!(!path.exists());
+}
+
+#[test]
+fn size_limits_are_decimal_megabytes_and_reject_invalid_values() {
+    assert_eq!(budget_bytes(4.5).unwrap(), 4_500_000);
+    assert_eq!(budget_bytes(1.5).unwrap(), 1_500_000);
+    assert_eq!(budget_bytes(10.5).unwrap(), 10_500_000);
+    for invalid in [0.0, 1.4, 10.6, f32::NAN, f32::INFINITY] {
+        assert!(budget_bytes(invalid).is_err());
+    }
+}
+
+#[test]
+fn jpeg_search_meets_budget_and_decodes() {
+    let mut state = 0x12345678u32;
+    let noisy = RgbImage::from_fn(1200, 1600, |_, _| {
+        let mut color = [0; 3];
+        for c in &mut color {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            *c = state as u8;
+        }
+        Rgb(color)
+    });
+    let (bytes, quality) = encode_to_budget(&noisy, 1.5).unwrap();
+    assert!(bytes.len() <= 1_500_000);
+    assert!(quality > 1 && quality < 100);
+    assert_eq!(image::load_from_memory(&bytes).unwrap().width(), 1200);
+    let simple = RgbImage::from_pixel(WIDTH, HEIGHT, Rgb([51, 51, 51]));
+    let (bytes, quality) = encode_to_budget(&simple, 10.5).unwrap();
+    assert_eq!(quality, 100);
+    assert!(bytes.len() < 1_500_000); // No artificial padding to reach the slider value.
+}
+
+#[test]
+fn frames_are_identical_centered_and_evenly_spaced() {
+    use triptych_studio::layout::FRAMES;
+    assert!(FRAMES.iter().all(|f| f.width == 1152 && f.height == 1728));
+    let gaps = [
+        FRAMES[0].x,
+        FRAMES[1].x - FRAMES[0].x - FRAMES[0].width,
+        FRAMES[2].x - FRAMES[1].x - FRAMES[1].width,
+        WIDTH - FRAMES[2].x - FRAMES[2].width,
+    ];
+    assert_eq!(gaps, [96; 4]);
+    for frame in FRAMES {
+        assert_eq!(frame.y, HEIGHT - frame.y - frame.height);
+    }
+    assert_eq!(FRAMES[1].x * 2 + FRAMES[1].width, WIDTH);
+}
+
+#[test]
+fn custom_background_and_border_colors_are_rendered_and_persisted() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut composition = composition(folder.path());
+    composition.background = Background::Custom([12, 34, 56]);
+    composition.border_color = [210, 180, 120];
+    let image = compose(&composition).unwrap();
+    assert_eq!(image.get_pixel(0, 0).0, [12, 34, 56]);
+    for x in [96, 1344, 2592] {
+        assert_eq!(image.get_pixel(x, 216).0, [210, 180, 120]);
+    }
+    let history = History {
+        background: composition.background,
+        border_color: composition.border_color,
+        sort_order: triptych_studio::catalog::PhotoSort::Created,
+        sort_descending: true,
+        ..Default::default()
+    };
+    let path = folder.path().join("history.json");
+    history.save(&path).unwrap();
+    let restored = History::load(&path).unwrap();
+    assert_eq!(restored.background, composition.background);
+    assert_eq!(restored.border_color, composition.border_color);
+    assert_eq!(
+        restored.sort_order,
+        triptych_studio::catalog::PhotoSort::Created
+    );
+    assert!(restored.sort_descending);
+}
+
+#[test]
+fn photo_sort_handles_names_dates_direction_and_missing_creation_dates() {
+    use triptych_studio::catalog::PhotoSort;
+    let a = FileStamp {
+        path: PathBuf::from("A.jpg"),
+        bytes: 1,
+        modified_ns: 30,
+    };
+    let b = FileStamp {
+        path: PathBuf::from("b.JPG"),
+        bytes: 1,
+        modified_ns: 10,
+    };
+    use std::cmp::Ordering::{Greater, Less};
+    assert_eq!(PhotoSort::Filename.compare(&a, None, &b, None, false), Less);
+    assert_eq!(
+        PhotoSort::Filename.compare(&a, None, &b, None, true),
+        Greater
+    );
+    assert_eq!(
+        PhotoSort::Modified.compare(&a, None, &b, None, false),
+        Greater
+    );
+    assert_eq!(PhotoSort::Modified.compare(&a, None, &b, None, true), Less);
+    assert_eq!(
+        PhotoSort::Created.compare(&a, Some(10), &b, Some(20), false),
+        Less
+    );
+    assert_eq!(
+        PhotoSort::Created.compare(&a, Some(10), &b, Some(20), true),
+        Greater
+    );
+    for descending in [false, true] {
+        assert_eq!(
+            PhotoSort::Created.compare(&a, None, &b, Some(20), descending),
+            Greater
+        );
+        assert_eq!(
+            PhotoSort::Created.compare(&b, Some(20), &a, None, descending),
+            Less
+        );
+    }
+}
+
+#[test]
+fn legacy_history_migrates_without_losing_exports_or_default_colors() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut history = History::default();
+    let summary = triptych_studio::export::ExportSummary {
+        path: PathBuf::from("old.jpg"),
+        bytes: 123,
+        quality: 95,
+        max_mb: 4.5,
+        elapsed_ms: 1,
+    };
+    history.record(composition(folder.path()), summary);
+    let mut value = serde_json::to_value(history).unwrap();
+    value["schema"] = serde_json::json!(1);
+    for field in ["border_color", "sort_order", "sort_descending"] {
+        value.as_object_mut().unwrap().remove(field);
+    }
+    value["exports"][0]["composition"]
+        .as_object_mut()
+        .unwrap()
+        .remove("border_color");
+    let path = folder.path().join("history.json");
+    fs::write(&path, serde_json::to_vec(&value).unwrap()).unwrap();
+    let restored = History::load(&path).unwrap();
+    assert_eq!(restored.schema, triptych_studio::history::SCHEMA);
+    assert_eq!(restored.exports.len(), 1);
+    assert_eq!(restored.border_color, [255; 3]);
+    assert_eq!(restored.exports[0].composition.border_color, [255; 3]);
+    assert_eq!(restored.background.rgb(), [51; 3]);
+}

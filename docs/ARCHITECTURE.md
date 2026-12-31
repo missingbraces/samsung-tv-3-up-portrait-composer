@@ -1,0 +1,58 @@
+# Architecture
+
+## Facts
+
+The project is a native Rust application. eframe and egui provide the UI. rfd provides native folder and save dialogs. Rust image libraries decode, orient, crop, resize, compose, and encode photos. There is no web frontend, local HTTP server, cloud service, or application database process.
+
+A standalone executable is built for each OS and CPU architecture. The Mac app bundle contains its executable, icon, and metadata. The Windows package contains one executable.
+
+## Assumptions
+
+- 4K means UHD 3840 × 2160.
+- The original reference guides the style. The requested centered layout supersedes its small alignment differences. Charcoal and white remain the default colors.
+- Selecting positions means swapping photos among three fixed slots. Crop panning and zooming control framing without moving the template borders.
+- A size setting means a maximum byte budget. Arbitrarily increasing file size offers no visual benefit.
+- Input photos use sRGB. Wide-gamut ICC conversion is deferred.
+- Folder selection covers the folder's direct children.
+
+## Module boundaries
+
+| Module | Responsibility |
+| --- | --- |
+| `catalog` | File discovery and canonical file revision identity |
+| `photos` | Bounded image decoding and EXIF normalization |
+| `layout` | Measured pixel geometry and background colors |
+| `model` | Composition, slot selection, crop math, size validation |
+| `export` | Full-resolution rendering, JPEG size search, atomic output |
+| `history` | Versioned local activity and atomic JSON persistence |
+| `worker` | Background catalog, thumbnail, preview, and export jobs |
+| `app` | Visual state, interactions, and rendering commands |
+| `triptych-eval` | Reproducible real-photo evaluation |
+
+The model and renderer do not depend on GUI coordinates. Crop positions are normalized. Both preview and export use `Crop::source_rect`. Export rounds crop boundaries to source pixels before Lanczos resizing. Preview uses normalized texture coordinates, so subpixel interpolation can differ slightly from the final encoded image.
+
+The UI applies events on one thread. A dedicated loader decodes queued thumbnails and previews. A separate cancellable folder scan reads headers and metadata. An export runs on its own thread against an immutable composition snapshot. Event and image queues are bounded. Thumbnails are loaded on demand for visible rows. Virtual scrolling avoids laying out thousands of rows per frame. Texture caches are bounded to 192 thumbnails and six previews.
+
+## Export and persistence guarantees
+
+Inputs are checked against their selected revision before and after decoding. Duplicate source paths are rejected. Photos are processed sequentially to bound peak memory. Zoom crops the source before resizing, rather than creating an oversized intermediate canvas.
+
+JPEG output uses fixed 4:4:4 chroma sampling so quality searches use comparable settings. Binary quality search chooses a fitting integer quality. A final byte-count check is inherent in candidate selection. A sibling temporary file is flushed before no-clobber publication. Output name collisions fail safely.
+
+Only a successful export records a generated event. Failed exports leave inputs available. History persistence uses a sibling temporary file and atomic replacement. Schema mismatches and parse failures disable history writes while preserving the original file. Export and history are two separate filesystem operations. A power loss after image publication and before history publication can leave a valid JPG without a history event. This limitation should remain explicit until a transactional journal is justified.
+
+The file revision identity is a pragmatic local-workflow tradeoff. It avoids hashing every large source during browsing. It does not detect replacements that preserve path, byte length, and modification time.
+
+## Recommendations for future changes
+
+Keep new image behavior in the shared engine. Keep OS integration behind narrow boundaries. Add a small module when a distinct responsibility emerges, rather than creating traits for hypothetical backends. History schema 2 adds custom colors and sorting preferences. Loading schema 1 supplies compatible defaults and upgrades the schema in memory. A regression fixture verifies preserved exports.
+
+For broader distribution, prioritize signed Windows binaries, Apple signing and notarization, cross-architecture artifacts, accessibility testing, and managed ICC conversion. Those require distribution targets or user requirements beyond this local build.
+
+## Open questions
+
+- Should a future version use content-based history across moved or renamed files?
+- Are wide-gamut photo workflows required?
+- Should future templates be user-editable or remain fixed presets?
+
+None of these questions blocks the requested local workflow.

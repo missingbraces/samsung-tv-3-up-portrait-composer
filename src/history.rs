@@ -1,0 +1,125 @@
+use crate::{
+    catalog::FileStamp,
+    export::ExportSummary,
+    layout::Background,
+    model::{Composition, DEFAULT_MB, MAX_MB, MIN_MB},
+};
+use anyhow::{Context, Result};
+use serde::{Deserialize, Serialize};
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+pub const SCHEMA: u32 = 2;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Addition {
+    pub file: FileStamp,
+    pub last_added: u64,
+    pub count: u32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ExportRecord {
+    pub composition: Composition,
+    pub summary: ExportSummary,
+    pub generated_at: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct History {
+    pub schema: u32,
+    pub additions: Vec<Addition>,
+    pub exports: Vec<ExportRecord>,
+    pub last_folder: Option<PathBuf>,
+    pub output_folder: Option<PathBuf>,
+    pub max_mb: f32,
+    pub background: Background,
+    pub border_color: [u8; 3],
+    pub sort_order: crate::catalog::PhotoSort,
+    pub sort_descending: bool,
+}
+
+impl Default for History {
+    fn default() -> Self {
+        Self {
+            schema: SCHEMA,
+            additions: vec![],
+            exports: vec![],
+            last_folder: None,
+            output_folder: None,
+            max_mb: DEFAULT_MB,
+            background: Background::default(),
+            border_color: crate::layout::default_border_color(),
+            sort_order: crate::catalog::PhotoSort::default(),
+            sort_descending: false,
+        }
+    }
+}
+
+pub fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+impl History {
+    pub fn load(path: &Path) -> Result<Self> {
+        if !path.exists() {
+            return Ok(Self::default());
+        }
+        let bytes = fs::read(path).context("Cannot read local history")?;
+        let mut history: Self = serde_json::from_slice(&bytes)
+            .context("Local history is damaged. The original file has been preserved.")?;
+        anyhow::ensure!(
+            (1..=SCHEMA).contains(&history.schema),
+            "History was written by a newer app. The original file has been preserved."
+        );
+        history.schema = SCHEMA;
+        if !history.max_mb.is_finite() {
+            history.max_mb = DEFAULT_MB;
+        }
+        history.max_mb = history.max_mb.clamp(MIN_MB, MAX_MB);
+        Ok(history)
+    }
+    pub fn save(&self, path: &Path) -> Result<()> {
+        let parent = path.parent().context("History needs a parent directory")?;
+        fs::create_dir_all(parent)?;
+        let mut temp = tempfile::NamedTempFile::new_in(parent)?;
+        temp.write_all(&serde_json::to_vec_pretty(self)?)?;
+        temp.as_file().sync_all()?;
+        temp.persist(path).context("Cannot publish local history")?;
+        Ok(())
+    }
+    pub fn added(&mut self, file: &FileStamp) {
+        if let Some(item) = self.additions.iter_mut().find(|a| &a.file == file) {
+            item.last_added = now();
+            item.count = item.count.saturating_add(1);
+        } else {
+            self.additions.push(Addition {
+                file: file.clone(),
+                last_added: now(),
+                count: 1,
+            });
+        }
+    }
+    pub fn generated(&self, file: &FileStamp) -> bool {
+        self.exports
+            .iter()
+            .any(|e| e.composition.placements.iter().any(|p| &p.file == file))
+    }
+    pub fn was_added(&self, file: &FileStamp) -> bool {
+        self.additions.iter().any(|a| &a.file == file)
+    }
+    pub fn record(&mut self, composition: Composition, summary: ExportSummary) {
+        self.exports.push(ExportRecord {
+            composition,
+            summary,
+            generated_at: now(),
+        });
+    }
+}

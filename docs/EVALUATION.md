@@ -1,0 +1,42 @@
+# Evaluation and improvement process
+
+## Required gates
+
+Run formatting, Clippy with warnings denied, and all tests before shipping. CI repeats the checks and native tests on Mac and Windows. Do not claim a platform has been tested until its native job or device run passes.
+
+Gesture tests simulate real egui pointer frames. They check all six source-to-destination slot swaps and crop stability while the pointer pauses and releases.
+
+Engine tests cover geometry, aspect ratio, EXIF rotation, corrupt files, folder filtering, crop bounds, reorder semantics, decimal size limits, JPEG quality search, revision-aware history, history corruption, schema mismatch, atomic no-clobber output, duplicate inputs, and failed export cleanup.
+
+The real-photo evaluator uses the 12 filenames provided with the original request. It renders four groups at three size ceilings. The fourth group includes a noncentered zoom crop and pure-black background and a custom border color. A template scan independently verifies frame edges. Every export must decode to 3840 × 2160 and stay within its size ceiling. Every border pixel must match the selected border color before JPEG compression. JPEG artifacts make exact postcompression border colors unsuitable as a gate.
+
+Performance values are observations tied to machine, build profile, and workload. Compare release builds on the same machine. Investigate a repeatable slowdown above 20 percent over three runs before changing the accepted baseline. Do not hard-fail tests on a single timing sample.
+
+## Human visual evaluation
+
+Use a 2560 × 1440 monitor, plus a 1120 × 740 window for overflow checks. Check empty, partially selected, fully selected, loading, exporting, error, and history states.
+
+| Area | Acceptance |
+| --- | --- |
+| Library | Smooth scrolling, legible filenames, selection count, portrait filtering, clear generated styling |
+| Canvas | Correct borders and spacing, sharp previews, selection outline excluded from export |
+| Arrange | Drag to each destination, drop outside to cancel, arrow controls preserve crop |
+| Crop | Select all slots, pan to every edge, zoom 1× to 3×, reset without gaps or stretching |
+| Generate | Native save dialog, cancel leaves state intact, repeated filename does not overwrite |
+| File size | Test 1.5, 4.5, 10.5 MB. Actual size is shown and never exceeds the limit |
+| History | Restart after export, generated photos stay dimmed, edited photos become available |
+| Failures | Corrupt JPG, removed photo, changed source, read-only output, invalid history |
+| Close | Closing during export is blocked until publication completes |
+| Platforms | Native folder selection and save dialog checked separately on Mac and Windows |
+
+## Feedback loop
+
+1. Record human feedback as a concrete expected and actual behavior. Include app version, OS, window size, and reproducible steps.
+2. Classify it as a defect, requirement change, or visual preference. Keep these separate in the issue.
+3. Add a regression case at the narrowest meaningful boundary. Use synthetic fixtures where possible. Use explicit opt-in local photo fixtures for visual issues.
+4. Make the smallest coherent change. Run the relevant test during development.
+5. Run the required gates once the change stabilizes. Re-run real-photo evaluation for renderer, encoder, crop, orientation, or layout changes.
+6. Compare artifacts and ask the human to judge visual preference changes. Keep before and after evidence.
+7. Update the acceptance criteria only when the requirement itself changes. Never relax a failing check just to make a patch pass.
+
+Generated reports and photos belong under `output/`. Do not commit personal photos, absolute user paths, or local history. The application does not modify its own code, train a model, or send feedback anywhere.

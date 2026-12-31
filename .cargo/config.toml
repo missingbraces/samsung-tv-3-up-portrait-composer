@@ -1,0 +1,3 @@
+# Keep Windows packages portable without a separate Visual C++ runtime installer.
+[target.'cfg(windows)']
+rustflags = ["-C", "target-feature=+crt-static"]
