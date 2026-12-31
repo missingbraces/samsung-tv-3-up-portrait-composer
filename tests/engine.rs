@@ -550,13 +550,23 @@ fn both_layouts_stay_centered_with_equal_gaps_through_the_slider_range() {
         for gap in (32..=mode.max_gap()).step_by(2) {
             let frames = mode.frames(gap);
             assert_eq!(frames.len(), mode.count());
-            assert_eq!(frames[0].x, WIDTH - frames.last().unwrap().x - 1152);
+            assert_eq!(
+                frames[0].x,
+                WIDTH - frames.last().unwrap().x - frames[0].width
+            );
             for frame in &frames {
                 assert_eq!(frame.y * 2 + frame.height, HEIGHT);
-                assert_eq!((frame.width, frame.height), (1152, 1728));
+                assert_eq!(
+                    (frame.width, frame.height),
+                    if mode == LayoutMode::Two {
+                        (1173, 1760)
+                    } else {
+                        (1152, 1728)
+                    }
+                );
             }
             for pair in frames.windows(2) {
-                assert_eq!(pair[1].x - pair[0].x - 1152, gap);
+                assert_eq!(pair[1].x - pair[0].x - pair[0].width, gap);
             }
         }
     }
@@ -574,7 +584,7 @@ fn two_up_exports_only_two_photos_at_requested_separation_and_validates_inputs()
     c.border_style = triptych_studio::border::BorderStyle::SoftBevel;
     let image = compose(&c).unwrap();
     let frames = c.layout_mode.frames(c.separation);
-    assert_eq!(frames[0].x, 696);
+    assert_eq!(frames[0].x, 675);
     assert_eq!(frames[1].x, 1992);
     assert_eq!(image.get_pixel(1920, 1080).0, c.background.rgb());
     for (frame, placement) in frames.iter().zip(&c.placements) {
@@ -691,7 +701,7 @@ fn widest_border_exports_resized_photos_and_keeps_the_requested_gap_clear() {
 }
 
 #[test]
-fn old_two_up_default_migrates_to_240_but_custom_gaps_and_widths_persist() {
+fn old_two_up_defaults_migrate_to_200_but_custom_gaps_and_widths_persist() {
     use triptych_studio::layout::LayoutMode;
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("history.json");
@@ -704,8 +714,55 @@ fn old_two_up_default_migrates_to_240_but_custom_gaps_and_widths_persist() {
     };
     history.save(&path).unwrap();
     let loaded = History::load(&path).unwrap();
-    assert_eq!(loaded.separation, 240);
+    assert_eq!(loaded.separation, 200);
     assert_eq!(loaded.border_width, 30);
+    history.separation = 256;
+    history.save(&path).unwrap();
+    assert_eq!(History::load(&path).unwrap().separation, 256);
+}
+
+#[test]
+fn two_up_keeps_200_pixel_vertical_margins_and_two_to_three_frames_at_every_setting() {
+    use triptych_studio::layout::LayoutMode;
+    let mode = LayoutMode::Two;
+    assert_eq!(mode.default_gap(), 200);
+    for gap in (32..=mode.max_gap()).step_by(2) {
+        for border in 8..=30 {
+            let frames = mode.frames_with_border(gap, border);
+            for frame in &frames {
+                assert_eq!(frame.y, 200);
+                assert_eq!(HEIGHT - frame.y - frame.height, 200);
+                assert_eq!(frame.height, 1760);
+                // An exact 2:3 width is 1173 1/3 px. The raster rounds by 1/3 px.
+                assert!(frame.width.abs_diff(frame.height * 2 / 3) <= 1);
+                assert_eq!((frame.width * 3).abs_diff(frame.height * 2), 1);
+                let photo = frame.inset(border);
+                let [_, _, w, h] =
+                    Crop::default().source_rect([2400, 3600], [photo.width, photo.height]);
+                assert!((w / h - photo.width as f32 / photo.height as f32).abs() < 0.00001);
+            }
+            assert_eq!(frames[0].x, WIDTH - frames[1].x - frames[1].width);
+            assert_eq!(frames[1].x - frames[0].x - frames[0].width, gap);
+        }
+    }
+    let frames = mode.frames_with_border(200, 12);
+    assert_eq!(frames[0].x, 647);
+    assert_eq!(frames[1].x, 2020);
+}
+
+#[test]
+fn schema_six_two_up_default_updates_without_changing_custom_gaps() {
+    use triptych_studio::layout::LayoutMode;
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("history.json");
+    let mut history = History {
+        schema: 6,
+        layout_mode: LayoutMode::Two,
+        separation: 240,
+        ..Default::default()
+    };
+    history.save(&path).unwrap();
+    assert_eq!(History::load(&path).unwrap().separation, 200);
     history.separation = 256;
     history.save(&path).unwrap();
     assert_eq!(History::load(&path).unwrap().separation, 256);

@@ -171,7 +171,7 @@ fn two_up_switching_keeps_crops_and_limits_selection_and_reordering() {
     let third = app.selection.slots[2].clone().unwrap();
     app.selection.active = 2;
     app.set_layout(LayoutMode::Two);
-    assert_eq!(app.separation, 240);
+    assert_eq!(app.separation, 200);
     assert_eq!(app.selection.count(), 2);
     assert!(app.selection.slots[2].is_none());
     assert_eq!(app.selection.active, 1);
@@ -180,7 +180,9 @@ fn two_up_switching_keeps_crops_and_limits_selection_and_reordering() {
     let canvas = frame(&mut app, &ctx, vec![]);
     let frames = app.layout_mode.frames(app.separation);
     let center = |i: usize| {
-        canvas.min + vec2(frames[i].x as f32 + 576.0, 1080.0) * (canvas.width() / WIDTH as f32)
+        canvas.min
+            + vec2(frames[i].x as f32 + frames[i].width as f32 / 2.0, 1080.0)
+                * (canvas.width() / WIDTH as f32)
     };
     let from = center(0);
     let to = center(1);
