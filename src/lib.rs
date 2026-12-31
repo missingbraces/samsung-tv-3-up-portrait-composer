@@ -7,4 +7,5 @@ pub mod history;
 pub mod layout;
 pub mod model;
 pub mod photos;
+pub mod settings;
 mod worker;

@@ -195,14 +195,14 @@ fn run() -> Result<()> {
                 .collect(),
             layout_mode,
             separation: if layout_mode == LayoutMode::Two {
-                [32, 200, 256, 384][fixture_group]
+                [32, 300, 256, 384][fixture_group]
             } else if group >= 8 {
                 [32, 96, 160, 192][fixture_group]
             } else {
                 96
             },
             vertical_margin: if layout_mode == LayoutMode::Two {
-                [0, 200, 400, 720][fixture_group]
+                [0, 120, 400, 720][fixture_group]
             } else {
                 200
             },
@@ -215,7 +215,16 @@ fn run() -> Result<()> {
             border_width: if group >= 8 {
                 30
             } else {
-                [8, 12, 20, 30][fixture_group]
+                [
+                    8,
+                    if layout_mode == LayoutMode::Two {
+                        30
+                    } else {
+                        12
+                    },
+                    20,
+                    30,
+                ][fixture_group]
             },
             border_color: if fixture_group == 3 {
                 [220, 190, 130]

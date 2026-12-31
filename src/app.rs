@@ -1,3 +1,4 @@
+use crate::settings::{DefaultsFile, LayoutSettings};
 use crate::{
     border::BorderStyle,
     catalog::{FileStamp, PhotoSort},
@@ -79,6 +80,9 @@ pub struct Studio {
     history: History,
     history_path: Option<PathBuf>,
     history_error: Option<String>,
+    defaults_path: Option<PathBuf>,
+    defaults: DefaultsFile,
+    defaults_error: Option<String>,
     folder: Option<PathBuf>,
     photos: Vec<PhotoInfo>,
     selection: Selection,
@@ -120,12 +124,21 @@ impl Studio {
 
     fn with_context(ctx: &egui::Context, options: LaunchOptions) -> Self {
         configure(ctx);
+        let defaults_path = options
+            .data_dir
+            .as_ref()
+            .map(|p| p.join(crate::settings::FILE_NAME))
+            .or_else(|| {
+                std::env::current_exe()
+                    .ok()
+                    .and_then(|p| crate::settings::path_beside_executable(&p).ok())
+            });
         let data_dir = options.data_dir.or_else(|| {
             directories::ProjectDirs::from("com", "LocalStudio", "TriptychStudio")
                 .map(|d| d.data_local_dir().to_path_buf())
         });
         let history_path = data_dir.map(|p| p.join("history.json"));
-        let (history, history_error) = match history_path.as_ref() {
+        let (mut history, history_error) = match history_path.as_ref() {
             Some(path) => match History::load(path) {
                 Ok(history) => (history, None),
                 Err(error) => (History::default(), Some(format!("{error:#}"))),
@@ -135,6 +148,20 @@ impl Studio {
                 Some("Cannot locate the local app data folder".into()),
             ),
         };
+        let (defaults, defaults_error) = match defaults_path.as_ref() {
+            Some(path) => match DefaultsFile::load(path) {
+                Ok(value) => (value, None),
+                Err(error) => (DefaultsFile::default(), Some(format!("{error:#}"))),
+            },
+            None => (
+                DefaultsFile::default(),
+                Some("Cannot locate the app folder".into()),
+            ),
+        };
+        if let Some(settings) = defaults.get(defaults.startup_layout) {
+            history.layout_mode = defaults.startup_layout;
+            settings.apply(&mut history);
+        }
         let folder = options
             .folder
             .or_else(|| history.last_folder.clone())
@@ -154,6 +181,9 @@ impl Studio {
             history,
             history_path,
             history_error,
+            defaults_path,
+            defaults,
+            defaults_error,
             folder: None,
             photos: vec![],
             selection: Selection::default(),
@@ -444,20 +474,63 @@ impl Studio {
         self.selection.slots = std::array::from_fn(|_| retained.next());
         self.selection.active = self.selection.active.min(mode.count() - 1);
         self.layout_mode = mode;
-        self.separation = mode.default_gap();
+        let settings = self
+            .defaults
+            .get(mode)
+            .cloned()
+            .unwrap_or_else(|| LayoutSettings::factory(mode));
+        self.apply_layout_settings(&settings);
         self.dragging = None;
         self.crop_start = None;
         self.persist();
     }
 
+    fn current_layout_settings(&self) -> LayoutSettings {
+        LayoutSettings {
+            separation: self.separation,
+            vertical_margin: self.vertical_margin,
+            background: self.background,
+            border_color: self.border_color,
+            border_style: self.border_style,
+            border_width: self.border_width,
+            max_mb: self.max_mb,
+        }
+    }
+    fn apply_layout_settings(&mut self, settings: &LayoutSettings) {
+        self.separation = settings.separation;
+        self.vertical_margin = settings.vertical_margin;
+        self.background = settings.background;
+        self.border_color = settings.border_color;
+        self.border_style = settings.border_style;
+        self.border_width = settings.border_width;
+        self.max_mb = settings.max_mb;
+    }
+    fn save_defaults(&mut self) {
+        if self.defaults_error.is_some() {
+            return;
+        }
+        let Some(path) = self.defaults_path.clone() else {
+            return;
+        };
+        let mut saved = self.defaults.clone();
+        saved.set(self.layout_mode, self.current_layout_settings());
+        match saved.save(&path) {
+            Ok(()) => {
+                self.defaults = saved;
+                self.persist();
+                self.status = format!("Defaults saved to {}", path.display());
+                self.status_error = false;
+            }
+            Err(error) => self.fail(format!("{error:#}")),
+        }
+    }
     fn reset_controls(&mut self) {
-        self.separation = self.layout_mode.default_gap();
-        self.vertical_margin = crate::layout::default_vertical_margin();
-        self.background = Background::default();
-        self.border_color = crate::layout::default_border_color();
-        self.border_style = BorderStyle::SoftBevel;
-        self.border_width = crate::border::default_width();
-        self.max_mb = crate::model::DEFAULT_MB;
+        let settings = self
+            .defaults
+            .get(self.layout_mode)
+            .cloned()
+            .unwrap_or_else(|| LayoutSettings::factory(self.layout_mode));
+        self.apply_layout_settings(&settings);
         self.dragging = None;
         self.crop_start = None;
         self.persist();
@@ -883,6 +956,9 @@ impl Studio {
                 ui.add_space(10.0);
                 ui.label(RichText::new("Your moments. One beautifully\nbalanced frame.").size(12.0).color(MUTED));
                 ui.add_space(16.0);
+                if ui.add_enabled(!self.exporting && self.defaults_error.is_none() && self.defaults_path.is_some(), egui::Button::new("Save as defaults")).on_hover_text("Save this layout and its settings for the next launch").clicked() { self.save_defaults(); }
+                if let Some(path) = &self.defaults_path && ui.small_button("Copy config path").clicked() { ctx.copy_text(path.display().to_string()); }
+                if let Some(error) = &self.defaults_error { ui.colored_label(ERROR, error); }
                 if ui.add_enabled(!self.exporting, egui::Button::new("Reset to defaults")).on_hover_text("Reset gap, top/bottom margin, background, border color, style, width and output size limit").clicked() { self.reset_controls(); }
                 ui.add_space(10.0);
                 eyebrow(ui, "LAYOUT");

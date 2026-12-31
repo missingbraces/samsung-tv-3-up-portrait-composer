@@ -172,7 +172,7 @@ fn two_up_switching_keeps_crops_and_limits_selection_and_reordering() {
     let third = app.selection.slots[2].clone().unwrap();
     app.selection.active = 2;
     app.set_layout(LayoutMode::Two);
-    assert_eq!(app.separation, 200);
+    assert_eq!(app.separation, 300);
     assert_eq!(app.selection.count(), 2);
     assert!(app.selection.slots[2].is_none());
     assert_eq!(app.selection.active, 1);
@@ -226,8 +226,14 @@ fn reset_controls_restores_active_layout_defaults_and_preserves_the_work() {
         app.reset_controls();
         assert_eq!(app.layout_mode, mode);
         assert_eq!(app.separation, mode.default_gap());
-        assert_eq!(app.vertical_margin, 200);
-        assert_eq!(app.border_width, 12);
+        assert_eq!(
+            app.vertical_margin,
+            if mode == LayoutMode::Two { 120 } else { 200 }
+        );
+        assert_eq!(
+            app.border_width,
+            if mode == LayoutMode::Two { 30 } else { 12 }
+        );
         assert_eq!(app.border_style, BorderStyle::SoftBevel);
         assert_eq!(app.background, Background::Template);
         assert_eq!(app.border_color, [255; 3]);
@@ -241,7 +247,64 @@ fn reset_controls_restores_active_layout_defaults_and_preserves_the_work() {
         }
         let loaded = History::load(app.history_path.as_ref().unwrap()).unwrap();
         assert_eq!(loaded.separation, mode.default_gap());
-        assert_eq!(loaded.vertical_margin, 200);
-        assert_eq!(loaded.border_width, 12);
+        assert_eq!(
+            loaded.vertical_margin,
+            if mode == LayoutMode::Two { 120 } else { 200 }
+        );
+        assert_eq!(
+            loaded.border_width,
+            if mode == LayoutMode::Two { 30 } else { 12 }
+        );
     }
+}
+
+#[test]
+fn saved_defaults_survive_restart_and_reset_without_losing_photos() {
+    let data = tempfile::tempdir().unwrap();
+    let ctx = egui::Context::default();
+    let mut app = test_app(&ctx, data.path());
+    app.set_layout(LayoutMode::Two);
+    app.separation = 256;
+    app.vertical_margin = 400;
+    app.border_width = 24;
+    app.border_style = BorderStyle::Inset;
+    app.background = Background::Black;
+    let expected = app.current_layout_settings();
+    app.save_defaults();
+    assert!(!app.status_error);
+    let photos = app.selection.count();
+    app.vertical_margin = 600;
+    app.reset_controls();
+    assert_eq!(app.current_layout_settings(), expected);
+    assert_eq!(app.selection.count(), photos);
+    app.vertical_margin = 700;
+    app.persist();
+    drop(app);
+    let app = Studio::with_context(
+        &ctx,
+        LaunchOptions {
+            data_dir: Some(data.path().to_path_buf()),
+            ..Default::default()
+        },
+    );
+    assert_eq!(app.layout_mode, LayoutMode::Two);
+    assert_eq!(app.current_layout_settings(), expected);
+}
+
+#[test]
+fn damaged_portable_config_is_preserved_and_save_is_blocked() {
+    let data = tempfile::tempdir().unwrap();
+    let path = data.path().join(crate::settings::FILE_NAME);
+    std::fs::write(&path, b"damaged").unwrap();
+    let ctx = egui::Context::default();
+    let mut app = Studio::with_context(
+        &ctx,
+        LaunchOptions {
+            data_dir: Some(data.path().to_path_buf()),
+            ..Default::default()
+        },
+    );
+    assert!(app.defaults_error.is_some());
+    app.save_defaults();
+    assert_eq!(std::fs::read(&path).unwrap(), b"damaged");
 }
