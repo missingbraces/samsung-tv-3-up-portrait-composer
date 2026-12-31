@@ -1,7 +1,7 @@
 //! Gesture regressions run egui across actual pointer frames, including a paused drag.
 #![allow(clippy::unwrap_used)]
 use super::*;
-use crate::model::Placement;
+use crate::{layout::FRAMES, model::Placement};
 
 fn test_app(ctx: &egui::Context, data: &std::path::Path) -> Studio {
     let mut app = Studio::with_context(
@@ -138,6 +138,8 @@ fn export_controls_fit_the_sidebar_at_thin_border_widths() {
     for width in [8, 10, 12] {
         let ctx = egui::Context::default();
         let mut app = test_app(&ctx, data.path());
+        app.set_layout(LayoutMode::Two);
+        app.separation = 384;
         app.border_width = width;
         app.border_style = BorderStyle::Raised;
         let mut content_width = 0.0;
@@ -157,4 +159,46 @@ fn export_controls_fit_the_sidebar_at_thin_border_widths() {
             "Sidebar content expanded to {content_width} px at border width {width}"
         );
     }
+}
+
+#[test]
+fn two_up_switching_keeps_crops_and_limits_selection_and_reordering() {
+    let data = tempfile::tempdir().unwrap();
+    let ctx = egui::Context::default();
+    let mut app = test_app(&ctx, data.path());
+    let first = app.selection.slots[0].clone().unwrap();
+    let second = app.selection.slots[1].clone().unwrap();
+    let third = app.selection.slots[2].clone().unwrap();
+    app.selection.active = 2;
+    app.set_layout(LayoutMode::Two);
+    assert_eq!(app.separation, 144);
+    assert_eq!(app.selection.count(), 2);
+    assert!(app.selection.slots[2].is_none());
+    assert_eq!(app.selection.active, 1);
+    app.toggle(&third.file);
+    assert_eq!(app.selection.count(), 2);
+    let canvas = frame(&mut app, &ctx, vec![]);
+    let frames = app.layout_mode.frames(app.separation);
+    let center = |i: usize| {
+        canvas.min + vec2(frames[i].x as f32 + 576.0, 1080.0) * (canvas.width() / WIDTH as f32)
+    };
+    let from = center(0);
+    let to = center(1);
+    frame(
+        &mut app,
+        &ctx,
+        vec![egui::Event::PointerMoved(from), pointer(from, true)],
+    );
+    frame(&mut app, &ctx, vec![egui::Event::PointerMoved(to)]);
+    frame(&mut app, &ctx, vec![pointer(to, false)]);
+    assert_eq!(app.selection.slots[0].as_ref().unwrap().file, second.file);
+    assert_eq!(app.selection.slots[1].as_ref().unwrap().file, first.file);
+    assert_eq!(app.selection.slots[1].as_ref().unwrap().crop, first.crop);
+    app.selection.slots[0] = None;
+    app.toggle(&third.file);
+    assert_eq!(app.selection.position(&third.file), Some(0));
+    app.set_layout(LayoutMode::Three);
+    assert_eq!(app.selection.count(), 2);
+    assert_eq!(app.separation, 96);
+    assert!(app.selection.slots[2].is_none());
 }

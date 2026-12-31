@@ -10,7 +10,7 @@ A standalone executable is built for each OS and CPU architecture. The Mac app b
 
 - 4K means UHD 3840 × 2160.
 - The original reference guides the style. The requested centered layout supersedes its small alignment differences. Charcoal and white remain the default colors.
-- Selecting positions means swapping photos among three fixed slots. Crop panning and zooming control framing without moving the template borders.
+- Selecting positions means swapping photos among two or three fixed-size slots. Crop panning and zooming control framing without moving the template borders.
 - A size setting means a maximum byte budget. Arbitrarily increasing file size offers no visual benefit.
 - Input photos use sRGB. Wide-gamut ICC conversion is deferred.
 - Folder selection covers the folder's direct children.
@@ -46,7 +46,9 @@ The file revision identity is a pragmatic local-workflow tradeoff. It avoids has
 
 ## Recommendations for future changes
 
-Keep new image behavior in the shared engine. Keep OS integration behind narrow boundaries. Add a small module when a distinct responsibility emerges, rather than creating traits for hypothetical backends. History schema 2 adds custom colors and sorting preferences. Loading schema 1 supplies compatible defaults and upgrades the schema in memory. A regression fixture verifies preserved exports. Schema 3 defines the output folder as an explicit override. Legacy last-save locations reset to the source-relative default during migration. The default is resolved from the active source folder and created on demand before opening the Save dialog. Schema 4 adds border style and width. Older records default to flat at 8 px, and schema-3 custom output folders are preserved. Border width changes inset the photo and keep the outer frame geometry fixed.
+Keep new image behavior in the shared engine. Keep OS integration behind narrow boundaries. Add a small module when a distinct responsibility emerges, rather than creating traits for hypothetical backends. History schema 2 adds custom colors and sorting preferences. Loading schema 1 supplies compatible defaults and upgrades the schema in memory. A regression fixture verifies preserved exports. Schema 3 defines the output folder as an explicit override. Legacy last-save locations reset to the source-relative default during migration. The default is resolved from the active source folder and created on demand before opening the Save dialog. Schema 4 adds border style and width. Older records default to flat at 8 px, and schema-3 custom output folders are preserved. Border width changes inset the photo and keep the outer frame geometry fixed. Schema 5 adds layout mode and separation. Historical compositions deserialize as 3-up with 96 px gaps and preserve their original border styles and widths. New settings default to Soft bevel at 12 px. Earlier default flat 8 px preferences upgrade to the new default while custom preferences are retained.
+
+Composition placements are a vector validated against the selected layout's count. Selection capacity remains bounded at three. Switching layouts retains the first selected photos in order, clears hidden slots and transient gestures, and resets the separation to the selected preset. The same layout function supplies frame positions for preview and export. The 2-up default gap is 144 px, slightly wider than 3-up's 96 px. Separation affects horizontal margins rather than resizing the photos.
 
 For broader distribution, prioritize signed Windows binaries, Apple signing and notarization, cross-architecture artifacts, accessibility testing, and managed ICC conversion. Those require distribution targets or user requirements beyond this local build.
 

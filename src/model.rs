@@ -64,13 +64,17 @@ pub struct Placement {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Composition {
-    pub placements: [Placement; 3],
+    pub placements: Vec<Placement>,
+    #[serde(default)]
+    pub layout_mode: crate::layout::LayoutMode,
+    #[serde(default = "crate::layout::default_separation")]
+    pub separation: u32,
     pub background: Background,
     #[serde(default = "crate::layout::default_border_color")]
     pub border_color: [u8; 3],
     #[serde(default)]
     pub border_style: crate::border::BorderStyle,
-    #[serde(default = "crate::border::default_width")]
+    #[serde(default = "crate::border::legacy_width")]
     pub border_width: u32,
     pub max_mb: f32,
 }
@@ -128,12 +132,35 @@ impl Selection {
         border_width: u32,
         max_mb: f32,
     ) -> Option<Composition> {
+        self.composition_for(
+            crate::layout::LayoutMode::Three,
+            96,
+            background,
+            border_color,
+            border_style,
+            border_width,
+            max_mb,
+        )
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn composition_for(
+        &self,
+        layout_mode: crate::layout::LayoutMode,
+        separation: u32,
+        background: Background,
+        border_color: [u8; 3],
+        border_style: crate::border::BorderStyle,
+        border_width: u32,
+        max_mb: f32,
+    ) -> Option<Composition> {
+        let placements = self.slots[..layout_mode.count()]
+            .iter()
+            .cloned()
+            .collect::<Option<Vec<_>>>()?;
         Some(Composition {
-            placements: [
-                self.slots[0].clone()?,
-                self.slots[1].clone()?,
-                self.slots[2].clone()?,
-            ],
+            placements,
+            layout_mode,
+            separation,
             background,
             border_color,
             border_style,

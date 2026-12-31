@@ -5,27 +5,32 @@ Validated locally on the available Apple Silicon Mac using Rust 1.101.0. The Mac
 ## Automated results
 
 - Formatting and Clippy pass with warnings denied.
-- All 24 tests pass. This includes 21 engine and persistence tests and three egui interaction and layout tests.
-- All six drag-and-drop directions preserve the selected photo and crop.
+- All 28 tests pass. This includes 24 engine and persistence tests and four egui interaction and layout tests.
+- All six 3-up drag-and-drop directions preserve the selected photo and crop. 2-up swapping, selection limits, and transitions also pass.
 - Crop panning survives a stationary pointer and release.
 - Sidebar controls stay within their available width at an 1120 × 740 viewport and border widths 8, 10, and 12 px.
 - Border tests cover every style at every integer width from 8 through 12, with white and colored frames. Flat white at 8 px preserves the existing appearance.
+- Geometry tests cover both layouts throughout their slider ranges, with fixed portrait size and symmetric margins.
 - Output-folder tests cover source-relative defaults, folder creation, input changes, persisted custom paths, resets, and blocked destinations.
-- Schema migrations preserve existing exports, flat 8 px defaults, and configured output folders.
-- The real-photo evaluator passes all 12 supplied inputs and all 12 JPG exports. Every JPG decodes to 3840 × 2160 and stays within its selected size ceiling.
+- Schema migrations preserve existing exports and configured output folders. Historical exports retain their original borders. Preferences upgrade the earlier flat 8 px default to Soft bevel at 12 px.
+- The real-photo evaluator passes all 12 supplied inputs and all 24 JPG exports across both layouts. Every JPG decodes to 3840 × 2160 and stays within its selected size ceiling.
 
-| Group and style | Width | 1.5 MB limit | 4.5 MB limit | 10.5 MB limit |
-| --- | ---: | --- | --- | --- |
-| 1 / Flat | 8 px | 1.48 MB / Q80 | 3.94 MB / Q97 | 7.03 MB / Q100 |
-| 2 / SoftBevel | 8 px | 1.48 MB / Q79 | 4.38 MB / Q98 | 6.75 MB / Q100 |
-| 3 / Raised | 10 px | 1.47 MB / Q77 | 4.23 MB / Q97 | 7.39 MB / Q100 |
-| 4 / Inset | 12 px | 1.49 MB / Q70 | 4.10 MB / Q96 | 7.69 MB / Q100 |
+| Layout / style | Gap | Width | 1.5 MB limit | 4.5 MB limit | 10.5 MB limit |
+| --- | ---: | ---: | --- | --- | --- |
+| Three / Flat | 96 px | 8 px | 1.48 MB / Q80 | 3.94 MB / Q97 | 7.03 MB / Q100 |
+| Three / SoftBevel | 96 px | 12 px | 1.48 MB / Q79 | 4.39 MB / Q98 | 6.76 MB / Q100 |
+| Three / Raised | 96 px | 10 px | 1.47 MB / Q77 | 4.23 MB / Q97 | 7.39 MB / Q100 |
+| Three / Inset | 96 px | 12 px | 1.49 MB / Q70 | 4.10 MB / Q96 | 7.69 MB / Q100 |
+| Two / Flat | 32 px | 8 px | 1.47 MB / Q88 | 4.30 MB / Q99 | 5.22 MB / Q100 |
+| Two / SoftBevel | 144 px | 12 px | 1.45 MB / Q85 | 4.17 MB / Q99 | 4.90 MB / Q100 |
+| Two / Raised | 256 px | 10 px | 1.47 MB / Q90 | 3.72 MB / Q99 | 4.55 MB / Q100 |
+| Two / Inset | 384 px | 12 px | 1.44 MB / Q91 | 4.25 MB / Q100 | 4.25 MB / Q100 |
 
-Quality is an encoder parameter rather than a perceptual score. Full JPGs and the machine-readable report are in the ignored `output/eval-border-styles/` folder. The reference-template check verifies the supplied reference independently. Current output geometry uses the later requested centered layout.
+Quality is an encoder parameter rather than a perceptual score. Full JPGs and the machine-readable report are in the ignored `output/eval-two-up/` folder. The reference-template check verifies the supplied reference independently. Current output geometry uses the later requested centered layout.
 
 ## Visual and native Mac checks
 
-The packaged Mac app was exercised with the supplied photos and an isolated local data directory. The UI exposes Flat, Soft bevel, Raised, and Inset styles. Raised at 12 px updates the preview and width readout. The first-launch appearance remains flat white at 8 px.
+The packaged Mac app was exercised with the supplied photos and an isolated local data directory. Native checks confirmed the Soft bevel 12 px defaults, switching from three selected photos to two, the two-slot count and labels, and gap changes from 144 to 256 px and back with a centered preview. The UI exposes Flat, Soft bevel, Raised, and Inset styles. Raised at 12 px updates the preview and width readout. New settings default to white Soft bevel at 12 px.
 
 A contact sheet in `output/border-options-review.png` was inspected at widths 8, 10, and 12 px. Each style includes a scaled full frame and magnified upper-left and lower-right corner details. Highlights and shadows remain restrained, including at 8 px.
 

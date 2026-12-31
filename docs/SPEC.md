@@ -5,9 +5,10 @@
 | Local Rust app | Native executable for each supported OS, no server dependency |
 | Mac or PC | Mac bundle and Windows executable packaging, CI native build matrix |
 | Select a folder | Native picker, nonrecursive JPG and JPEG listing |
-| Choose three portraits | Exactly three distinct revision-aware selections, EXIF-aware orientation |
-| Centered layout | 3840 × 2160, identical 1152 × 1728 frames, 96 px side margins and gaps, 216 px top and bottom margins |
-| Border styles | Flat default, subtle Soft bevel, Raised and Inset options, 8 px default width, 8–12 px adjustment, consistent preview and JPG shading |
+| Choose portraits | 2-up or 3-up, exactly two or three distinct revision-aware selections, EXIF-aware orientation |
+| Centered layout | 3840 × 2160, identical 1152 × 1728 frames, centered group, 216 px top and bottom margins. 3-up default gaps and margins 96 px. 2-up default gap 144 px and side margins 696 px |
+| Separation slider | 32–192 px for 3-up, 32–384 px for 2-up. Equal gaps, fixed frame size, matching preview and export. Layout and gap persist |
+| Border styles | Soft bevel default, Flat, Raised and Inset options, 12 px default width, 8–12 px adjustment, consistent preview and JPG shading |
 | Custom colors | Background and border color pickers, charcoal and white defaults, persisted settings |
 | Library sorting | Filename, filesystem creation date, modification date, both directions, missing creation dates last |
 | Black background | Pure-black alternative in export controls |

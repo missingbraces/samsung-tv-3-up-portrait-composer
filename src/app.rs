@@ -2,7 +2,7 @@ use crate::{
     border::BorderStyle,
     catalog::{FileStamp, PhotoSort},
     history::History,
-    layout::{Background, FRAMES, HEIGHT, WIDTH},
+    layout::{Background, HEIGHT, LayoutMode, WIDTH},
     model::{Crop, MAX_MB, MIN_MB, Selection},
     worker::{Event, ImageJob, PhotoInfo, Workers},
 };
@@ -104,6 +104,8 @@ pub struct Studio {
     border_color: [u8; 3],
     border_style: BorderStyle,
     border_width: u32,
+    layout_mode: LayoutMode,
+    separation: u32,
     sort_order: PhotoSort,
     sort_descending: bool,
     demo_pending: bool,
@@ -141,6 +143,8 @@ impl Studio {
         let border_color = history.border_color;
         let border_style = history.border_style;
         let border_width = history.border_width;
+        let layout_mode = history.layout_mode;
+        let separation = history.separation;
         let sort_order = history.sort_order;
         let sort_descending = history.sort_descending;
         let mut app = Self {
@@ -173,6 +177,8 @@ impl Studio {
             border_color,
             border_style,
             border_width,
+            layout_mode,
+            separation,
             sort_order,
             sort_descending,
             demo_pending: options.demo,
@@ -193,6 +199,8 @@ impl Studio {
         self.history.border_color = self.border_color;
         self.history.border_style = self.border_style;
         self.history.border_width = self.border_width;
+        self.history.layout_mode = self.layout_mode;
+        self.history.separation = self.separation;
         self.history.sort_order = self.sort_order;
         self.history.sort_descending = self.sort_descending;
         if let Some(path) = &self.history_path
@@ -289,7 +297,7 @@ impl Studio {
                         .filter(|p| p.dimensions[1] > p.dimensions[0])
                         .count();
                     self.status = format!(
-                        "{portraits} portraits ready. Choose three to create your composition."
+                        "{portraits} portraits ready. Select portraits to create your composition."
                     );
                     if self.demo_pending {
                         self.demo_pending = false;
@@ -308,7 +316,7 @@ impl Studio {
                                 .photos
                                 .iter()
                                 .filter(|p| p.dimensions[1] > p.dimensions[0])
-                                .take(3)
+                                .take(self.layout_mode.count())
                                 .map(|p| p.stamp.clone())
                                 .collect();
                         }
@@ -403,9 +411,11 @@ impl Studio {
     }
 
     fn toggle(&mut self, stamp: &FileStamp) {
-        if self.selection.count() == 3 && self.selection.position(stamp).is_none() {
+        if self.selection.count() == self.layout_mode.count()
+            && self.selection.position(stamp).is_none()
+        {
             self.status =
-                "All three slots are filled. Remove a photo first, or clear the selection.".into();
+                "All layout slots are filled. Remove a photo first, or clear the selection.".into();
             self.status_error = false;
             return;
         }
@@ -414,6 +424,26 @@ impl Studio {
             self.request_image(stamp, true);
             self.persist();
         }
+    }
+
+    fn set_layout(&mut self, mode: LayoutMode) {
+        if mode == self.layout_mode {
+            return;
+        }
+        let mut retained = self
+            .selection
+            .slots
+            .iter()
+            .flatten()
+            .take(mode.count())
+            .cloned();
+        self.selection.slots = std::array::from_fn(|_| retained.next());
+        self.selection.active = self.selection.active.min(mode.count() - 1);
+        self.layout_mode = mode;
+        self.separation = mode.default_gap();
+        self.dragging = None;
+        self.crop_start = None;
+        self.persist();
     }
 
     fn pick_output_folder(&mut self) {
@@ -433,7 +463,9 @@ impl Studio {
     }
 
     fn generate(&mut self, ctx: &egui::Context) {
-        let Some(composition) = self.selection.composition(
+        let Some(composition) = self.selection.composition_for(
+            self.layout_mode,
+            self.separation,
             self.background,
             self.border_color,
             self.border_style,
@@ -453,7 +485,11 @@ impl Studio {
                 return;
             }
         };
-        let name = format!("samsung-tv-3up-{}.jpg", crate::history::now());
+        let name = format!(
+            "samsung-tv-{}up-{}.jpg",
+            self.layout_mode.count(),
+            crate::history::now()
+        );
         let dialog = rfd::FileDialog::new()
             .set_title("Generate 4K JPG")
             .add_filter("JPEG image", &["jpg", "jpeg"])
@@ -666,7 +702,7 @@ impl Studio {
                     ui.add_space(35.0);
                     ui.label(
                         RichText::new(if self.folder.is_none() {
-                            "A composition starts\nwith three photographs."
+                            "A composition starts\nwith your photographs."
                         } else {
                             "No matching JPG files."
                         })
@@ -827,8 +863,23 @@ impl Studio {
                 ui.add_space(18.0);
                 ui.label(RichText::new("Made for the\nbig screen.").size(27.0).strong().color(TEXT));
                 ui.add_space(10.0);
-                ui.label(RichText::new("Three moments. One beautifully\nbalanced frame.").size(12.0).color(MUTED));
-                ui.add_space(24.0);
+                ui.label(RichText::new("Your moments. One beautifully\nbalanced frame.").size(12.0).color(MUTED));
+                ui.add_space(16.0);
+                eyebrow(ui, "LAYOUT");
+                let mut layout_mode = self.layout_mode;
+                ui.horizontal(|ui| {
+                    ui.selectable_value(&mut layout_mode, LayoutMode::Two, "2-up");
+                    ui.selectable_value(&mut layout_mode, LayoutMode::Three, "3-up");
+                });
+                if layout_mode != self.layout_mode { self.set_layout(layout_mode); }
+                let previous_gap = self.separation;
+                ui.scope(|ui| {
+                    ui.spacing_mut().slider_width = (ui.available_width() - 110.0).clamp(60.0, 130.0);
+                    ui.add(egui::Slider::new(&mut self.separation, 32..=self.layout_mode.max_gap()).text("Gap").suffix(" px").step_by(2.0));
+                });
+                ui.label(RichText::new("Space between portrait frames").size(10.0).color(MUTED));
+                if previous_gap != self.separation { self.persist(); }
+                ui.add_space(16.0);
                 info_row(ui, "RESOLUTION", "3840 × 2160");
                 info_row(ui, "FORMAT", "JPG · 4:4:4 color");
                 info_row(ui, "BORDER WIDTH", &format!("{} px", self.border_width));
@@ -925,11 +976,11 @@ impl Studio {
                 ui.label(RichText::new("Even spacing. Custom colors.\nNo stretching. No uploads.").size(11.0).color(MUTED));
             });
             ui.add_space(12.0);
-                let ready = self.selection.count() == 3 && !self.exporting;
+                let ready = self.selection.count() == self.layout_mode.count() && !self.exporting;
                 let button = egui::Button::new(RichText::new(if self.exporting { "Generating..." } else { "Generate 4K JPG" }).strong().size(14.0).color(BG)).fill(ACCENT).corner_radius(8);
                 if ui.add_enabled_ui(ready, |ui| ui.add_sized([ui.available_width(), 48.0], button)).inner.clicked() { self.generate(ctx); }
                 ui.add_space(9.0);
-                ui.label(RichText::new(if self.selection.count() < 3 { format!("Choose {} more photo{} to continue", 3 - self.selection.count(), if self.selection.count() == 2 { "" } else { "s" }) } else { "Confirm the filename in the Save dialog.".into() }).size(10.0).color(MUTED));
+                ui.label(RichText::new(if self.selection.count() < self.layout_mode.count() { format!("Choose {} more photo{} to continue", self.layout_mode.count() - self.selection.count(), if self.selection.count() + 1 == self.layout_mode.count() { "" } else { "s" }) } else { "Confirm the filename in the Save dialog.".into() }).size(10.0).color(MUTED));
 
             ui.min_rect().width()
         }).inner
@@ -973,7 +1024,7 @@ impl Studio {
         );
         let scale = canvas.width() / WIDTH as f32;
         let mut targets = [Rect::NOTHING; 3];
-        for (i, pixel) in FRAMES.iter().enumerate() {
+        for (i, pixel) in self.layout_mode.frames(self.separation).iter().enumerate() {
             let outer = Rect::from_min_size(
                 canvas.min + vec2(pixel.x as f32, pixel.y as f32) * scale,
                 vec2(pixel.width as f32, pixel.height as f32) * scale,
@@ -1172,9 +1223,11 @@ impl Studio {
     }
 
     fn slots(&mut self, ui: &mut Ui) {
-        let width = (ui.available_width() - 20.0) / 3.0;
+        let count = self.layout_mode.count();
+        let width = (ui.available_width() - (count - 1) as f32 * ui.spacing().item_spacing.x)
+            / count as f32;
         ui.horizontal(|ui| {
-            for i in 0..3 {
+            for i in 0..count {
                 let selected = self.selection.active == i;
                 let (rect, response) = ui.allocate_exact_size(vec2(width, 69.0), Sense::click());
                 ui.painter().rect_filled(
@@ -1221,7 +1274,15 @@ impl Studio {
                 ui.painter().text(
                     rect.min + vec2(text_x, 14.0),
                     Align2::LEFT_TOP,
-                    format!("0{}  /  {}", i + 1, ["LEFT", "CENTER", "RIGHT"][i]),
+                    format!(
+                        "0{}  /  {}",
+                        i + 1,
+                        if count == 2 {
+                            ["LEFT", "RIGHT"][i]
+                        } else {
+                            ["LEFT", "CENTER", "RIGHT"][i]
+                        }
+                    ),
                     FontId::proportional(9.0),
                     if selected { ACCENT } else { MUTED },
                 );
@@ -1317,7 +1378,7 @@ impl Studio {
                         self.selection.swap(i, i.saturating_sub(1));
                     }
                     if ui
-                        .add_enabled(i < 2, egui::Button::new(">"))
+                        .add_enabled(i + 1 < self.layout_mode.count(), egui::Button::new(">"))
                         .on_hover_text("Move slot right")
                         .clicked()
                     {
@@ -1437,7 +1498,7 @@ impl eframe::App for Studio {
         }
         if !self.exporting
             && ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Enter))
-            && self.selection.count() == 3
+            && self.selection.count() == self.layout_mode.count()
         {
             self.generate(ctx);
         }
@@ -1460,8 +1521,9 @@ impl eframe::App for Studio {
                         ui.horizontal(|ui| {
                             ui.label(
                                 RichText::new(format!(
-                                    "{} OF 3 PHOTOS SELECTED",
-                                    self.selection.count()
+                                    "{} OF {} PHOTOS SELECTED",
+                                    self.selection.count(),
+                                    self.layout_mode.count()
                                 ))
                                 .size(10.0)
                                 .color(MUTED),

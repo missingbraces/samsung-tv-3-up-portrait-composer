@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 pub const MIN_WIDTH: u32 = 8;
 pub const MAX_WIDTH: u32 = 12;
 pub const fn default_width() -> u32 {
-    MIN_WIDTH
+    MAX_WIDTH
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,4 +80,8 @@ pub fn paint_frame(
             image.put_pixel(x1, y, Rgb(right));
         }
     }
+}
+
+pub const fn legacy_width() -> u32 {
+    8
 }

@@ -1,5 +1,5 @@
 use crate::{
-    layout::{FRAMES, HEIGHT, WIDTH},
+    layout::{HEIGHT, WIDTH},
     model::{Composition, Crop, budget_bytes},
     photos::load_portrait,
 };
@@ -47,16 +47,29 @@ pub fn compose(composition: &Composition) -> Result<RgbImage> {
         (crate::border::MIN_WIDTH..=crate::border::MAX_WIDTH).contains(&composition.border_width),
         "Border width must be between 8 and 12 pixels"
     );
-    for i in 0..3 {
-        for j in i + 1..3 {
+    let count = composition.layout_mode.count();
+    anyhow::ensure!(
+        composition.placements.len() == count,
+        "Choose exactly {count} portraits"
+    );
+    anyhow::ensure!(
+        (32..=composition.layout_mode.max_gap()).contains(&composition.separation),
+        "Separation is outside the layout range"
+    );
+    for i in 0..count {
+        for j in i + 1..count {
             anyhow::ensure!(
                 composition.placements[i].file.path != composition.placements[j].file.path,
-                "Choose three different photos"
+                "Choose different photos"
             );
         }
     }
     let mut output = RgbImage::from_pixel(WIDTH, HEIGHT, Rgb(composition.background.rgb()));
-    for (placement, frame) in composition.placements.iter().zip(FRAMES) {
+    for (placement, frame) in composition
+        .placements
+        .iter()
+        .zip(composition.layout_mode.frames(composition.separation))
+    {
         placement.file.verify()?;
         let source = load_portrait(&placement.file.path)?;
         placement.file.verify()?;

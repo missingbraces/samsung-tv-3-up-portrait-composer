@@ -23,13 +23,17 @@ fn fixture(folder: &Path, name: &str, color: [u8; 3]) -> FileStamp {
 fn composition(folder: &Path) -> Composition {
     let colors = [[220, 20, 20], [20, 220, 20], [20, 20, 220]];
     Composition {
-        placements: std::array::from_fn(|i| Placement {
-            file: fixture(folder, &format!("photo-{i}.jpg"), colors[i]),
-            crop: Crop::default(),
-        }),
+        placements: (0..3)
+            .map(|i| Placement {
+                file: fixture(folder, &format!("photo-{i}.jpg"), colors[i]),
+                crop: Crop::default(),
+            })
+            .collect(),
+        layout_mode: Default::default(),
+        separation: 96,
         background: Background::Template,
         border_color: [255; 3],
-        border_style: Default::default(),
+        border_style: triptych_studio::border::BorderStyle::Flat,
         border_width: 8,
         max_mb: 4.5,
     }
@@ -494,7 +498,7 @@ fn thin_embossed_borders_keep_geometry_and_subtle_shading_at_every_supported_wid
 }
 
 #[test]
-fn border_preferences_persist_and_older_history_keeps_flat_eight_pixel_default() {
+fn border_preferences_persist_and_older_preferences_upgrade_to_new_default() {
     use triptych_studio::border::BorderStyle;
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("history.json");
@@ -514,8 +518,8 @@ fn border_preferences_persist_and_older_history_keeps_flat_eight_pixel_default()
     old.as_object_mut().unwrap().remove("border_width");
     fs::write(&path, serde_json::to_vec(&old).unwrap()).unwrap();
     let restored = History::load(&path).unwrap();
-    assert_eq!(restored.border_style, BorderStyle::Flat);
-    assert_eq!(restored.border_width, 8);
+    assert_eq!(restored.border_style, BorderStyle::SoftBevel);
+    assert_eq!(restored.border_width, 12);
     assert_eq!(restored.output_folder, Some(folder.path().join("custom")));
 }
 
@@ -535,4 +539,82 @@ fn raised_border_export_uses_selected_width_and_rejects_unsupported_sizes() {
         composition.border_width = invalid;
         assert!(compose(&composition).is_err());
     }
+}
+
+#[test]
+fn both_layouts_stay_centered_with_equal_gaps_through_the_slider_range() {
+    use triptych_studio::layout::{FRAMES, LayoutMode};
+    assert_eq!(LayoutMode::Three.frames(96), FRAMES);
+    assert!(LayoutMode::Two.default_gap() > LayoutMode::Three.default_gap());
+    for mode in [LayoutMode::Two, LayoutMode::Three] {
+        for gap in (32..=mode.max_gap()).step_by(2) {
+            let frames = mode.frames(gap);
+            assert_eq!(frames.len(), mode.count());
+            assert_eq!(frames[0].x, WIDTH - frames.last().unwrap().x - 1152);
+            for frame in &frames {
+                assert_eq!(frame.y * 2 + frame.height, HEIGHT);
+                assert_eq!((frame.width, frame.height), (1152, 1728));
+            }
+            for pair in frames.windows(2) {
+                assert_eq!(pair[1].x - pair[0].x - 1152, gap);
+            }
+        }
+    }
+}
+
+#[test]
+fn two_up_exports_only_two_photos_at_requested_separation_and_validates_inputs() {
+    use triptych_studio::layout::LayoutMode;
+    let folder = tempfile::tempdir().unwrap();
+    let mut c = composition(folder.path());
+    c.layout_mode = LayoutMode::Two;
+    c.placements.truncate(2);
+    c.separation = 144;
+    c.border_width = 12;
+    c.border_style = triptych_studio::border::BorderStyle::SoftBevel;
+    let image = compose(&c).unwrap();
+    let frames = c.layout_mode.frames(c.separation);
+    assert_eq!(frames[0].x, 696);
+    assert_eq!(frames[1].x, 1992);
+    assert_eq!(image.get_pixel(1920, 1080).0, c.background.rgb());
+    for (frame, placement) in frames.iter().zip(&c.placements) {
+        let decoded = triptych_studio::photos::load_portrait(&placement.file.path).unwrap();
+        assert_eq!(
+            image.get_pixel(frame.x + 50, 1080).0,
+            decoded.get_pixel(50, 50).0
+        );
+    }
+    for gap in [0, 31, 385, u32::MAX] {
+        c.separation = gap;
+        assert!(compose(&c).is_err());
+    }
+    c.separation = 144;
+    c.placements.pop();
+    assert!(compose(&c).is_err());
+}
+
+#[test]
+fn new_defaults_and_layout_settings_persist_without_changing_historical_exports() {
+    use triptych_studio::{border::BorderStyle, layout::LayoutMode};
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("history.json");
+    let mut history = History::default();
+    assert_eq!(history.border_style, BorderStyle::SoftBevel);
+    assert_eq!(history.border_width, 12);
+    history.layout_mode = LayoutMode::Two;
+    history.separation = 256;
+    history.save(&path).unwrap();
+    let loaded = History::load(&path).unwrap();
+    assert_eq!(loaded.layout_mode, LayoutMode::Two);
+    assert_eq!(loaded.separation, 256);
+    let mut old = serde_json::to_value(composition(folder.path())).unwrap();
+    for field in ["layout_mode", "separation", "border_style", "border_width"] {
+        old.as_object_mut().unwrap().remove(field);
+    }
+    let restored: Composition = serde_json::from_value(old).unwrap();
+    assert_eq!(restored.layout_mode, LayoutMode::Three);
+    assert_eq!(restored.separation, 96);
+    assert_eq!(restored.border_style, BorderStyle::Flat);
+    assert_eq!(restored.border_width, 8);
+    assert_eq!(restored.placements.len(), 3);
 }

@@ -1,15 +1,15 @@
 # Samsung TV 3-Up Portrait Composer
 
-A native Rust desktop app for turning three portrait JPGs into a 3840 × 2160 landscape composition. All photo processing happens locally. The app has no server, account, or runtime download requirement.
+A native Rust desktop app for turning two or three portrait JPGs into a 3840 × 2160 landscape composition. All photo processing happens locally. The app has no server, account, or runtime download requirement.
 
 ## Run the app
 
 On this Mac, open **dist/Samsung TV 3-Up Portrait Composer.app** after running the packaging script. On Windows x64, extract **dist/Samsung-TV-3-Up-Portrait-Composer-Windows.zip** and run **Samsung TV 3-Up Portrait Composer.exe**. The supplied PC executable was cross-compiled on Mac. A native Windows runtime check is still needed.
 
 1. Open a folder of JPG or JPEG files. Filename extensions are case insensitive.
-2. Click three portrait photos. The slot numbers show their order.
+2. Choose **2-up** or **3-up** in the Layout controls, then select that many portrait photos. The slot numbers show their order.
 3. Sort your library by **Filename**, **Creation date**, or **Modification date**. Toggle the direction for A to Z or Z to A, or oldest or newest first. Creation date is the filesystem creation timestamp. Missing creation dates sort last.
-4. Use **Arrange** to drag photos between the three frames. Arrow buttons also move slots.
+4. Use **Arrange** to drag photos between the frames. Arrow buttons also move slots.
 5. Use **Adjust crop** to pan inside a frame. Select a photo and use its zoom slider for a closer crop. **Reset crop** restores the centered fit.
 6. Choose background and border colors, then the size limit. Set **Output folder** if needed. Click **Generate 4K JPG**, then confirm a new output filename.
 
@@ -19,7 +19,7 @@ Shortcuts: Command+O on Mac or Ctrl+O on Windows opens a folder. Command+Enter o
 
 ## Border styles
 
-Choose **Flat**, **Soft bevel**, **Raised**, or **Inset** in the export settings. The default remains flat white at **8 px**. A width slider supports **8–12 px**. Embossed styles use restrained highlights and shadows from the upper left. They keep the same outer frame bounds and also work with custom border colors. Style and width are remembered.
+Choose **Flat**, **Soft bevel**, **Raised**, or **Inset** in the export settings. The default is white **Soft bevel** at **12 px**. A width slider supports **8–12 px**. Embossed styles use restrained highlights and shadows from the upper left. They keep the same outer frame bounds and also work with custom border colors. Style and width are remembered.
 
 The preview and JPG renderer share the same shading rules. To inspect all styles at 8, 10, and 12 px with magnified corner details:
 
@@ -39,7 +39,11 @@ The Save dialog starts in the configured folder and lets you confirm the filenam
 
 ## Layout and JPEG sizing
 
-The output measures 3840 × 2160. The three identical frames are centered horizontally and vertically. Side margins and both gaps are 96 pixels. Top and bottom margins are 216 pixels. Borders default to 8 pixels wide and can be adjusted from 8 to 12 pixels.
+The output measures 3840 × 2160. Both layouts use identical 1152 × 1728 frames, centered horizontally and vertically. Top and bottom margins are 216 pixels. The **Gap** slider changes the space between frames while preserving portrait size and centering. 3-up defaults to 96 px, adjustable from 32 to 192 px. 2-up defaults to a slightly wider 144 px, adjustable from 32 to 384 px. At the 2-up default, side margins are 696 px. Borders default to Soft bevel at 12 px and can be adjusted from 8 to 12 px.
+
+Switching layouts resets the gap to that layout's default. Switching to 2-up keeps the first two selected photos and their crops. Returning to 3-up leaves the third slot empty. The active layout and gap are remembered between sessions.
+
+The default 3-up frame positions are:
 
 | Position | X | Y | Width | Height |
 | --- | ---: | ---: | ---: | ---: |

@@ -13,7 +13,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-pub const SCHEMA: u32 = 4;
+pub const SCHEMA: u32 = 5;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Addition {
@@ -42,6 +42,8 @@ pub struct History {
     pub border_color: [u8; 3],
     pub border_style: crate::border::BorderStyle,
     pub border_width: u32,
+    pub layout_mode: crate::layout::LayoutMode,
+    pub separation: u32,
     pub sort_order: crate::catalog::PhotoSort,
     pub sort_descending: bool,
 }
@@ -57,8 +59,10 @@ impl Default for History {
             max_mb: DEFAULT_MB,
             background: Background::default(),
             border_color: crate::layout::default_border_color(),
-            border_style: crate::border::BorderStyle::default(),
+            border_style: crate::border::BorderStyle::SoftBevel,
             border_width: crate::border::default_width(),
+            layout_mode: crate::layout::LayoutMode::default(),
+            separation: crate::layout::default_separation(),
             sort_order: crate::catalog::PhotoSort::default(),
             sort_descending: false,
         }
@@ -87,6 +91,15 @@ impl History {
         if history.schema < 3 {
             history.output_folder = None;
         }
+        if history.schema < 5
+            && (history.schema < 4
+                || (history.border_style == crate::border::BorderStyle::Flat
+                    && history.border_width == 8))
+        {
+            history.border_style = crate::border::BorderStyle::SoftBevel;
+            history.border_width = 12;
+        }
+        history.separation = history.separation.clamp(32, history.layout_mode.max_gap());
         history.schema = SCHEMA;
         history.border_width = history
             .border_width

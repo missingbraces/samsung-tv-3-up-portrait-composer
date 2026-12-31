@@ -10,7 +10,7 @@ use std::{
 use triptych_studio::{
     catalog::FileStamp,
     export::{compose, encode_to_budget, write_new},
-    layout::{Background, FRAMES, HEIGHT, WIDTH},
+    layout::{Background, HEIGHT, LayoutMode, WIDTH},
     model::{Composition, Crop, Placement},
     photos::load_oriented,
 };
@@ -80,21 +80,21 @@ fn template_check(path: &Path) -> Result<serde_json::Value> {
 
 fn geometry_check(image: &RgbImage, composition: &Composition) -> Result<()> {
     anyhow::ensure!(image.dimensions() == (WIDTH, HEIGHT), "Wrong dimensions");
-    for (x, y) in [
-        (0, 0),
-        (95, 1080),
-        (1248, 1080),
-        (2496, 1080),
-        (3744, 1080),
-        (100, 215),
-        (100, 1944),
-    ] {
+    let frames = composition.layout_mode.frames(composition.separation);
+    for (x, y) in [(0, 0), (WIDTH - 1, HEIGHT - 1), (100, 215), (100, 1944)] {
         anyhow::ensure!(
             image.get_pixel(x, y).0 == composition.background.rgb(),
             "Background mismatch at {x},{y}"
         );
     }
-    for frame in FRAMES {
+    for pair in frames.windows(2) {
+        let x = pair[0].x + pair[0].width + composition.separation / 2;
+        anyhow::ensure!(
+            image.get_pixel(x, HEIGHT / 2).0 == composition.background.rgb(),
+            "Separation contains image pixels"
+        );
+    }
+    for frame in frames {
         for depth in 0..composition.border_width {
             let [top, left, bottom, right] = composition.border_style.ring_colors(
                 composition.border_color,
@@ -154,28 +154,42 @@ fn run() -> Result<()> {
         stamps.push(FileStamp::read(&path)?);
     }
     let mut results = vec![];
-    for group in 0..4 {
+    for group in 0..8 {
+        let fixture_group = group % 4;
+        let layout_mode = if group < 4 {
+            LayoutMode::Three
+        } else {
+            LayoutMode::Two
+        };
         let composition = Composition {
-            placements: std::array::from_fn(|i| Placement {
-                file: stamps[group * 3 + i].clone(),
-                crop: if group == 3 && i == 1 {
-                    Crop {
-                        x: 0.2,
-                        y: 0.8,
-                        zoom: 1.7,
-                    }
-                } else {
-                    Crop::default()
-                },
-            }),
-            background: if group == 3 {
+            placements: (0..layout_mode.count())
+                .map(|i| Placement {
+                    file: stamps[fixture_group * 3 + i].clone(),
+                    crop: if fixture_group == 3 && i == 1 {
+                        Crop {
+                            x: 0.2,
+                            y: 0.8,
+                            zoom: 1.7,
+                        }
+                    } else {
+                        Crop::default()
+                    },
+                })
+                .collect(),
+            layout_mode,
+            separation: if layout_mode == LayoutMode::Two {
+                [32, 144, 256, 384][fixture_group]
+            } else {
+                96
+            },
+            background: if fixture_group == 3 {
                 Background::Black
             } else {
                 Background::Template
             },
-            border_style: triptych_studio::border::BorderStyle::ALL[group],
-            border_width: [8, 8, 10, 12][group],
-            border_color: if group == 3 {
+            border_style: triptych_studio::border::BorderStyle::ALL[fixture_group],
+            border_width: [8, 12, 10, 12][fixture_group],
+            border_color: if fixture_group == 3 {
                 [220, 190, 130]
             } else {
                 [255; 3]
@@ -200,7 +214,7 @@ fn run() -> Result<()> {
             );
             let path = output.join(format!("group-{}-limit-{max_mb:.1}mb.jpg", group + 1));
             write_new(&path, &bytes)?;
-            let result = json!({"group": group + 1, "max_mb": max_mb, "actual_bytes": bytes.len(), "quality": quality, "render_ms": render_ms, "encode_ms": encoding.elapsed().as_millis(), "border_style": composition.border_style, "border_width": composition.border_width, "geometry_passed": true, "decode_passed": true, "size_passed": true, "file": path});
+            let result = json!({"group": group + 1, "max_mb": max_mb, "actual_bytes": bytes.len(), "quality": quality, "render_ms": render_ms, "encode_ms": encoding.elapsed().as_millis(), "layout": composition.layout_mode, "separation": composition.separation, "border_style": composition.border_style, "border_width": composition.border_width, "geometry_passed": true, "decode_passed": true, "size_passed": true, "file": path});
             println!("{}", result);
             results.push(result);
         }
@@ -210,7 +224,7 @@ fn run() -> Result<()> {
     let report_path = output.join("report.json");
     fs::write(&report_path, serde_json::to_vec_pretty(&report)?)?;
     println!(
-        "PASS: 12 inputs, 12 exports. Report: {}",
+        "PASS: 12 inputs, 24 exports. Report: {}",
         report_path.display()
     );
     Ok(())
