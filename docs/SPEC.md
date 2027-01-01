@@ -18,7 +18,7 @@
 | Move photos | Canvas drag to swap fixed slots, arrow controls, slot removal |
 | Choose framing | Crop mode pan, zoom, reset, matching preview and export crop math |
 | Output folder | Configurable persisted folder, default to input/output, create on generate, reset to default, Save dialog starts there |
-| Generate JPG | Native save dialog, background generation, actual size and quality feedback |
+| Generate JPG | Native save dialog, background generation, actual size and quality feedback. Export saved offers Open output folder for the actual export destination in the OS file manager |
 | Size slider | 1.5 to 10.5 MB, 4.5 MB first-launch default, maximum-byte semantics |
 | Added and generated history | Persist additions and successful compositions locally |
 | Gray generated files | Dimmed library entries, generated and available filters, intentional reuse allowed |

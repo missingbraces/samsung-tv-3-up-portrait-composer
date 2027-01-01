@@ -1062,11 +1062,11 @@ impl Studio {
                 ui.label(RichText::new(if self.history.output_folder.is_none() { "Default: output inside your photo folder" } else { "Custom folder, remembered between sessions" }).size(10.0).color(MUTED));
                 ui.add_space(18.0);
 
-                if let Some(path) = &self.last_export {
+                if let Some(path) = self.last_export.clone() {
                     egui::Frame::new().fill(CARD).corner_radius(8).inner_margin(12).show(ui, |ui| {
                         ui.colored_label(ACCENT, "Export saved");
                         ui.add(egui::Label::new(RichText::new(path.file_name().unwrap_or_default().to_string_lossy()).size(11.0)).wrap());
-                        if ui.small_button("Copy output path").clicked() { ui.ctx().copy_text(path.display().to_string()); }
+                        if ui.small_button("Open output folder").clicked() && let Err(error) = crate::desktop::open_output_folder(&path) { self.fail(format!("{error:#}")); }
                     });
                 }
                 if let Some(error) = &self.history_error {

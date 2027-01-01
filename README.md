@@ -43,6 +43,8 @@ By default, exports go to an `output` subfolder inside the selected input photo 
 
 Use **Change folder** in the export panel to choose another location. A custom folder is remembered between sessions and remains selected when you switch input folders. **Use default** restores the source-relative `output` folder and follows subsequent input-folder changes.
 
+After a successful export, **Open output folder** opens the actual saved file’s folder in Finder on macOS, File Explorer on Windows, or the default file manager on Linux.
+
 The Save dialog starts in the configured folder and lets you confirm the filename. Choosing another location in that dialog applies to that export only. It does not replace your configured preference. Output files are never overwritten.
 
 ## Layout and JPEG sizing

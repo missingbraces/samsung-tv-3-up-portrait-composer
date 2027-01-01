@@ -26,7 +26,7 @@ Use a 2560 × 1440 monitor, plus a 1120 × 740 window for overflow checks. Check
 | Output folder | Default input/output, create on generate, switch input folders, persist a custom folder, reset, cancel picker, blocked folder error |
 | Reset | Restore saved or built-in active-layout controls, while preserving selection, crops and output folder |
 | Defaults | Save different presets for both layouts, restart restores last saved layout and values, file beside executable or bundle, copy path, blocked writes and invalid config preserve original |
-| Generate | Native save dialog, cancel leaves state intact, repeated filename does not overwrite |
+| Generate | Native save dialog, cancel leaves state intact, repeated filename does not overwrite. Open output folder opens the actual export directory, including Save As destinations, in the OS file manager |
 | File size | Test 1.5, 4.5, 10.5 MB. Actual size is shown and never exceeds the limit |
 | History | Restart after export, generated photos stay dimmed, edited photos become available |
 | Failures | Corrupt JPG, removed photo, changed source, read-only output, invalid history |

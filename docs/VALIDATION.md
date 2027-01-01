@@ -5,7 +5,7 @@ Validated locally on the available Apple Silicon Mac using Rust 1.101.0. The Mac
 ## Automated results
 
 - Formatting and Clippy pass with warnings denied.
-- All 43 tests pass. This includes 32 engine and persistence tests, seven egui interaction tests and four portable settings tests.
+- All 44 tests pass. This includes 32 engine and persistence tests, seven egui interaction tests, four portable settings tests and one desktop folder-resolution test.
 - All six 3-up drag-and-drop directions preserve the selected photo and crop. 2-up swapping, selection limits, and transitions also pass.
 - Crop panning survives a stationary pointer and release.
 - Sidebar controls stay within their available width at an 1120 × 740 viewport and border widths 8, 12, 20, and 30 px.
@@ -16,6 +16,7 @@ Validated locally on the available Apple Silicon Mac using Rust 1.101.0. The Mac
 - The built-in 2-up preset is 240 px gap, 120 px margin, Soft bevel and 30 px border width.
 - Migration tests upgrade the earlier 144 px and 240 px two-up defaults to 200 px and retain other custom gaps.
 - Margin tests verify persisted preferences, export snapshots, 200 px legacy defaults, exact exported edges and invalid-margin rejection.
+- The export-folder action resolves the actual export destination, including spaces and Unicode, and reports missing folders. File-manager launch smoke tests remain part of the native platform checklist.
 - Output-folder tests cover source-relative defaults, folder creation, input changes, persisted custom paths, resets, and blocked destinations.
 - Schema migrations preserve existing exports and configured output folders. Historical exports retain their original borders. Preferences upgrade the earlier flat 8 px default to Soft bevel at 12 px.
 - The real-photo evaluator passes all 12 supplied inputs and all 36 JPG exports across both layouts. Every JPG decodes to 3840 × 2160 and stays within its selected size ceiling.

@@ -25,6 +25,7 @@ A standalone executable is built for each OS and CPU architecture. The Mac app b
 | `border` | Shared thin-border shading and pixel rendering |
 | `model` | Composition, slot selection, crop math, size validation |
 | `export` | Full-resolution rendering, JPEG size search, atomic output |
+| `desktop` | Open the actual export folder with the OS file manager, shell-free path arguments |
 | `settings` | Portable per-layout defaults, validation and atomic JSON persistence |
 | `history` | Versioned local activity and atomic JSON persistence |
 | `worker` | Background catalog, thumbnail, preview, and export jobs |
