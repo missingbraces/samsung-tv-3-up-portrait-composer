@@ -300,9 +300,17 @@ impl Studio {
         self.photos.sort_by(|a, b| {
             self.sort_order.compare(
                 &a.stamp,
-                a.created_ns,
+                if self.sort_order == PhotoSort::DateTaken {
+                    a.date_taken
+                } else {
+                    a.created_ns
+                },
                 &b.stamp,
-                b.created_ns,
+                if self.sort_order == PhotoSort::DateTaken {
+                    b.date_taken
+                } else {
+                    b.created_ns
+                },
                 self.sort_descending,
             )
         });
@@ -735,10 +743,10 @@ impl Studio {
                 let previous_sort = (self.sort_order, self.sort_descending);
                 ui.horizontal(|ui| {
                     egui::ComboBox::from_id_salt("sort_order").width(115.0).selected_text(self.sort_order.label()).show_ui(ui, |ui| {
-                        for order in [PhotoSort::Filename, PhotoSort::Created, PhotoSort::Modified] {
+                        for order in [PhotoSort::DateTaken, PhotoSort::Filename, PhotoSort::Created, PhotoSort::Modified] {
                             ui.selectable_value(&mut self.sort_order, order, order.label());
                         }
-                    }).response.on_hover_text("Creation date uses the filesystem creation timestamp. Unavailable dates sort last.");
+                    }).response.on_hover_text("Date Taken uses the EXIF capture date in camera local time. Creation date uses the filesystem timestamp. Missing dates sort last.");
                     let direction = match (self.sort_order, self.sort_descending) {
                         (PhotoSort::Filename, false) => "A to Z",
                         (PhotoSort::Filename, true) => "Z to A",

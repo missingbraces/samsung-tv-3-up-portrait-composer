@@ -65,6 +65,8 @@ On macOS the file lives beside the `.app`, preserving the signed bundle. Other b
 
 For broader distribution, prioritize signed Windows binaries, Apple signing and notarization, cross-architecture artifacts, accessibility testing, and managed ICC conversion. Those require distribution targets or user requirements beyond this local build.
 
+Schema 11 changes the initial sort to Date Taken, oldest first, and migrates the earlier filename preference. Other date-sort preferences are retained. Capture metadata is extracted during the background header scan using the EXIF parser. Invalid or missing capture dates do not reject an otherwise valid photo. DateTimeOriginal and optional SubSecTimeOriginal are ordered in camera local time. Filesystem dates are never substituted. Filename and path break ties.
+
 ## Open questions
 
 - Should a future version use content-based history across moved or renamed files?

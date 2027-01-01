@@ -863,3 +863,38 @@ fn vertical_margin_preferences_and_export_snapshots_persist_with_legacy_default(
         200
     );
 }
+
+#[test]
+fn date_taken_is_default_and_missing_dates_sort_last_in_both_directions() {
+    use std::cmp::Ordering::{Greater, Less};
+    use triptych_studio::catalog::PhotoSort;
+    assert_eq!(PhotoSort::default(), PhotoSort::DateTaken);
+    let a = FileStamp {
+        path: "z.jpg".into(),
+        bytes: 1,
+        modified_ns: 500,
+    };
+    let b = FileStamp {
+        path: "a.jpg".into(),
+        bytes: 1,
+        modified_ns: 1,
+    };
+    assert_eq!(
+        PhotoSort::DateTaken.compare(&a, Some(100), &b, Some(200), false),
+        Less
+    );
+    assert_eq!(
+        PhotoSort::DateTaken.compare(&a, Some(100), &b, Some(200), true),
+        Greater
+    );
+    for descending in [false, true] {
+        assert_eq!(
+            PhotoSort::DateTaken.compare(&a, None, &b, Some(200), descending),
+            Greater
+        );
+        assert_eq!(
+            PhotoSort::DateTaken.compare(&a, Some(100), &b, None, descending),
+            Less
+        );
+    }
+}

@@ -5,8 +5,9 @@ Validated locally on the available Apple Silicon Mac using Rust 1.101.0. The Mac
 ## Automated results
 
 - Formatting and Clippy pass with warnings denied.
-- All 44 tests pass. This includes 32 engine and persistence tests, seven egui interaction tests, four portable settings tests and one desktop folder-resolution test.
+- All 47 tests pass. This includes 33 engine and persistence tests, seven egui interaction tests, four portable settings tests, two EXIF capture-date tests and one desktop folder-resolution test.
 - All six 3-up drag-and-drop directions preserve the selected photo and crop. 2-up swapping, selection limits, and transitions also pass.
+- Date Taken tests cover real JPEG header extraction, invalid calendar dates, absent capture metadata, oldest/newest direction, and missing dates last.
 - Crop panning survives a stationary pointer and release.
 - Sidebar controls stay within their available width at an 1120 × 740 viewport and border widths 8, 12, 20, and 30 px.
 - Border tests cover every style at every integer width from 8 through 30, with white and colored frames. Flat white at 8 px preserves the existing appearance.

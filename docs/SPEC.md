@@ -13,7 +13,7 @@
 | Reset controls | Restore the active layout’s saved preset or built-in settings. Preserve photos, crops, layout, output folder and history |
 | Saved defaults | Save active layout settings explicitly, separate 2-up and 3-up presets, restore last saved layout at startup, versioned atomic composer-settings.json beside executable or macOS bundle, copy config path, preserve invalid files and report write failures |
 | Custom colors | Background and border color pickers, charcoal and white defaults, persisted settings |
-| Library sorting | Filename, filesystem creation date, modification date, both directions, missing creation dates last |
+| Library sorting | Date Taken default (EXIF DateTimeOriginal, camera local time, oldest first), filename, filesystem creation date, modification date. Both directions, missing dates last |
 | Black background | Pure-black alternative in export controls |
 | Move photos | Canvas drag to swap fixed slots, arrow controls, slot removal |
 | Choose framing | Crop mode pan, zoom, reset, matching preview and export crop math |

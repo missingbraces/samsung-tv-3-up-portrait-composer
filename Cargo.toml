@@ -1,6 +1,6 @@
 [package]
 name = "triptych-studio"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.95"
 description = "A private, native studio for three-photo 4K compositions"
@@ -12,6 +12,7 @@ directories = "6.0"
 eframe = { version = "0.33.3", default-features = false, features = ["default_fonts", "glow", "accesskit", "x11", "wayland"] }
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
 jpeg-encoder = "0.7.1"
+kamadak-exif = "0.6"
 rfd = "0.18.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

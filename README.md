@@ -8,7 +8,7 @@ On this Mac, open **dist/Samsung TV 3-Up Portrait Composer.app** after running t
 
 1. Open a folder of JPG or JPEG files. Filename extensions are case insensitive.
 2. Choose **2-up** or **3-up** in the Layout controls, then select that many portrait photos. The slot numbers show their order.
-3. Sort your library by **Filename**, **Creation date**, or **Modification date**. Toggle the direction for A to Z or Z to A, or oldest or newest first. Creation date is the filesystem creation timestamp. Missing creation dates sort last.
+3. The library defaults to **Date Taken**, oldest first. You can also sort by **Filename**, **Creation date**, or **Modification date**. Toggle the direction for A to Z or Z to A, or oldest or newest first. Date Taken uses EXIF DateTimeOriginal in camera local time, including available subseconds. Missing or invalid capture dates sort last in either direction. Equal dates use filename order. Creation date is the filesystem creation timestamp.
 4. Use **Arrange** to drag photos between the frames. Arrow buttons also move slots.
 5. Use **Adjust crop** to pan inside a frame. Select a photo and use its zoom slider for a closer crop. **Reset crop** restores the centered fit.
 6. Choose background and border colors, then the size limit. Set **Output folder** if needed. Click **Generate 4K JPG**, then confirm a new output filename.

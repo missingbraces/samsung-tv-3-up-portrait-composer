@@ -13,7 +13,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-pub const SCHEMA: u32 = 10;
+pub const SCHEMA: u32 = 11;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Addition {
@@ -130,6 +130,10 @@ impl History {
         history.vertical_margin = history
             .vertical_margin
             .min(crate::layout::MAX_VERTICAL_MARGIN);
+        if history.schema < 11 && history.sort_order == crate::catalog::PhotoSort::Filename {
+            history.sort_order = crate::catalog::PhotoSort::DateTaken;
+            history.sort_descending = false;
+        }
         history.schema = SCHEMA;
         history.border_width = history
             .border_width

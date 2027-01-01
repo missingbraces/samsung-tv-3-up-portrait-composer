@@ -73,6 +73,7 @@ pub fn jpeg_files(folder: &Path) -> Result<Vec<PathBuf>> {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PhotoSort {
     #[default]
+    DateTaken,
     Filename,
     Created,
     Modified,
@@ -81,6 +82,7 @@ pub enum PhotoSort {
 impl PhotoSort {
     pub const fn label(self) -> &'static str {
         match self {
+            Self::DateTaken => "Date Taken",
             Self::Filename => "Filename",
             Self::Created => "Creation date",
             Self::Modified => "Modification date",
@@ -89,9 +91,9 @@ impl PhotoSort {
     pub fn compare(
         self,
         a: &FileStamp,
-        a_created: Option<u128>,
+        a_date: Option<u128>,
         b: &FileStamp,
-        b_created: Option<u128>,
+        b_date: Option<u128>,
         descending: bool,
     ) -> std::cmp::Ordering {
         let names = || {
@@ -104,7 +106,7 @@ impl PhotoSort {
         match self {
             Self::Filename => reverse(names()),
             Self::Modified => reverse(a.modified_ns.cmp(&b.modified_ns).then_with(names)),
-            Self::Created => match (a_created, b_created) {
+            Self::Created | Self::DateTaken => match (a_date, b_date) {
                 (Some(a), Some(b)) => reverse(a.cmp(&b).then_with(names)),
                 (Some(_), None) => std::cmp::Ordering::Less,
                 (None, Some(_)) => std::cmp::Ordering::Greater,

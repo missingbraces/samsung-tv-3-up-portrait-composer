@@ -21,6 +21,7 @@ fn test_app(ctx: &egui::Context, data: &std::path::Path) -> Studio {
             stamp: stamp.clone(),
             dimensions: [2400, 3600],
             created_ns: None,
+            date_taken: None,
         });
         app.selection.slots[i] = Some(Placement {
             file: stamp,

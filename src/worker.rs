@@ -20,6 +20,7 @@ pub struct PhotoInfo {
     pub stamp: FileStamp,
     pub dimensions: [u32; 2],
     pub created_ns: Option<u128>,
+    pub date_taken: Option<u128>,
 }
 
 pub enum Event {
@@ -64,6 +65,11 @@ fn probe(path: &Path) -> anyhow::Result<PhotoInfo> {
     ) {
         std::mem::swap(&mut w, &mut h);
     }
+    let date_taken = decoder
+        .exif_metadata()
+        .ok()
+        .flatten()
+        .and_then(crate::photos::date_taken);
     let created_ns = std::fs::metadata(path)?
         .created()
         .ok()
@@ -71,6 +77,7 @@ fn probe(path: &Path) -> anyhow::Result<PhotoInfo> {
         .map(|d| d.as_nanos());
     Ok(PhotoInfo {
         created_ns,
+        date_taken,
         stamp,
         dimensions: [w, h],
     })
