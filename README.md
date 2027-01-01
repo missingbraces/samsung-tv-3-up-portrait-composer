@@ -2,6 +2,14 @@
 
 A native Rust desktop app for turning two or three portrait JPGs into a 3840 × 2160 landscape composition. All photo processing happens locally. The app has no server, account, or runtime download requirement.
 
+## See it in action
+
+![Animated demo showing three portraits being added and rearranged with the left and right controls](docs/media/three-up-demo.gif)
+
+Select three portraits, then move them between positions with the arrow controls. You can also drag photos between frames in **Arrange** mode. This recording uses generated sample illustrations.
+
+[View a still image of the demo](docs/media/three-up-demo-poster.png).
+
 ## Run the app
 
 On this Mac, open **dist/Samsung TV 3-Up Portrait Composer.app** after running the packaging script. On Windows x64, extract **dist/Samsung-TV-3-Up-Portrait-Composer-Windows.zip** and run **Samsung TV 3-Up Portrait Composer.exe**. The supplied PC executable was cross-compiled on Mac. A native Windows runtime check is still needed.
